@@ -1,0 +1,88 @@
+# MUTE Spam Blocker - Japanese Translation
+# Copyright (C) 2026 Ryu-Raku Inc.
+# This file is distributed under the same license as the MUTE Spam Blocker plugin.
+msgid ""
+msgstr ""
+"Project-Id-Version: MUTE Spam Blocker 1.0.0\n"
+"Report-Msgid-Bugs-To: support@mute-it.com\n"
+"POT-Creation-Date: 2026-04-25\n"
+"PO-Revision-Date: 2026-04-25\n"
+"Last-Translator: Ryu-Raku Inc. <support@mute-it.com>\n"
+"Language-Team: Japanese\n"
+"Language: ja\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+
+msgid "⚠️ Not registered yet"
+msgstr "⚠️ まだ登録されていません"
+
+msgid "To use MUTE, please sign up for a free trial at mute-it.com. After signing up, this page will automatically activate — no reload needed."
+msgstr "MUTEをご利用いただくには、mute-it.comで無料トライアルに登録してください。登録後、このページが自動的に切り替わります。そのまましばらくお待ちください。"
+
+msgid "Start Free Trial"
+msgstr "無料トライアルに登録する"
+
+msgid "WordPress Multisite users:"
+msgstr "WordPressマルチサイトをご利用の場合："
+
+msgid "If your sites use different domains, each domain requires a separate MUTE account."
+msgstr "サイトごとにドメインが異なる場合は、それぞれ個別にアカウントの登録が必要です。"
+
+msgid "Registered Domain"
+msgstr "登録ドメイン"
+
+msgid "Status"
+msgstr "現在のステータス"
+
+msgid "✅ Spam blocking is active"
+msgstr "✅ ブロック機能が有効です"
+
+msgid "📊 Blocked (last 30 days)"
+msgstr "📊 直近30日のブロック数"
+
+msgid "※ View graphs on your %s."
+msgstr "※ %sではグラフで確認できます。"
+
+msgid "Dashboard"
+msgstr "ダッシュボード"
+
+msgid "Free Trial Remaining"
+msgstr "無料トライアル残り"
+
+msgid "⚠️ Free Trial Remaining"
+msgstr "⚠️ 無料トライアル残り"
+
+msgid "days"
+msgstr "日"
+
+msgid "Upgrade to Paid Plan"
+msgstr "有料プランに登録する"
+
+msgid "Open Dashboard"
+msgstr "ダッシュボードを開く"
+
+msgid "⚠️ Free Trial Expired"
+msgstr "⚠️ 無料トライアルの期限が切れました"
+
+msgid "Spam blocking is currently paused. Please upgrade to a paid plan to continue protection."
+msgstr "現在、ブロック機能が停止しています。引き続きご利用いただくには有料プランへの登録が必要です。"
+
+msgid "※ To cancel or change your plan, visit your %s."
+msgstr "※解約・プラン変更は%sから行えます。"
+
+msgid "MUTE Dashboard"
+msgstr "MUTEダッシュボード"
+
+msgid "Status Unavailable"
+msgstr "ステータスを確認できません"
+
+msgid "Could not connect to mute-it.com. Please try again later."
+msgstr "mute-it.comへの接続に失敗しました。しばらく経ってから再度ご確認ください。"
+
+msgid "Previously added the MUTE script manually?"
+msgstr "手動でコードを設置していた場合："
+
+msgid "Please remove the manually placed <script> tag from your site to avoid duplicate insertion."
+msgstr "このプラグインを有効化した場合は、以前に手動で設置した専用コード（<script>タグ）を必ず削除してください。二重挿入になります。"

@@ -1,0 +1,312 @@
+/* MUTE Spam Blocker - Admin Styles */
+
+:root {
+    --mute-teal:        #0d9488;
+    --mute-teal-dark:   #0a7a70;
+    --mute-teal-pale:   #f0fdfa;
+    --mute-teal-light:  #ccfbf1;
+    --mute-border:      #e2e8f0;
+    --mute-text:        #1e293b;
+    --mute-muted:       #64748b;
+    --mute-warn-bg:     #fffbeb;
+    --mute-warn-border: #f59e0b;
+    --mute-error-bg:    #fff1f2;
+    --mute-error-border:#f43f5e;
+    --mute-radius:      12px;
+    --mute-shadow:      0 1px 4px rgba(0,0,0,0.07);
+}
+
+.mute-wrap {
+    max-width: 900px;
+    margin: 28px 20px 40px 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", sans-serif;
+    color: var(--mute-text);
+}
+
+.mute-header {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 28px;
+    padding-bottom: 20px;
+    border-bottom: 2px solid var(--mute-teal-light);
+}
+
+.mute-logo {
+    font-size: 2rem;
+    font-weight: 900;
+    color: var(--mute-teal);
+    letter-spacing: -0.04em;
+    font-family: "Poppins", "Inter", system-ui, sans-serif;
+    line-height: 1;
+}
+
+.mute-tagline {
+    font-size: 0.95rem;
+    color: var(--mute-muted);
+    font-weight: 500;
+    padding: 4px 14px;
+    background: var(--mute-teal-pale);
+    border-radius: 20px;
+}
+
+.mute-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    margin-bottom: 16px;
+}
+
+.mute-grid--full {
+    grid-template-columns: 1fr;
+}
+
+@media (max-width: 700px) {
+    .mute-grid { grid-template-columns: 1fr; }
+}
+
+.mute-card {
+    background: #fff;
+    border: 1px solid var(--mute-border);
+    border-radius: var(--mute-radius);
+    padding: 24px 28px;
+    box-shadow: var(--mute-shadow);
+}
+
+.mute-card--warn {
+    background: var(--mute-warn-bg);
+    border-color: var(--mute-warn-border);
+}
+
+.mute-card--expired {
+    background: var(--mute-error-bg);
+    border-color: var(--mute-error-border);
+}
+
+.mute-card--trial {
+    background: var(--mute-teal-pale);
+    border-color: var(--mute-teal);
+    text-align: center;
+    padding: 36px 28px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+}
+
+.mute-card--trial-warn {
+    background: var(--mute-warn-bg);
+    border-color: var(--mute-warn-border);
+}
+
+.mute-card--actions {
+    background: #f8fafc;
+    display: flex;
+    gap: 12px;
+    flex-wrap: wrap;
+    align-items: center;
+    padding: 20px 28px;
+    margin-bottom: 16px;
+}
+
+.mute-card--cancel {
+    background: #f8fafc;
+    font-size: 0.875rem;
+    color: var(--mute-muted);
+    padding: 18px 28px;
+    margin-bottom: 16px;
+}
+
+.mute-card--cancel p { margin: 0 0 6px; }
+
+.mute-card--cancel a {
+    color: var(--mute-teal);
+    text-decoration: none;
+    font-weight: 600;
+}
+
+.mute-card--cancel a:hover { text-decoration: underline; }
+
+.mute-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 14px 0;
+    border-bottom: 1px solid var(--mute-border);
+    gap: 16px;
+}
+
+.mute-row:first-child { padding-top: 0; }
+.mute-row:last-of-type { border-bottom: none; padding-bottom: 0; }
+
+.mute-label {
+    font-size: 0.9rem;
+    color: var(--mute-muted);
+    font-weight: 500;
+    flex-shrink: 0;
+}
+
+.mute-value {
+    font-size: 1rem;
+    color: var(--mute-text);
+    font-weight: 700;
+    text-align: right;
+}
+
+.mute-status--active { color: var(--mute-teal); }
+
+.mute-blocked {
+    font-size: 1.6rem;
+    color: var(--mute-teal);
+    font-weight: 800;
+}
+
+.mute-trial-label {
+    font-size: 0.8rem;
+    color: var(--mute-muted);
+    font-weight: 700;
+    margin: 0 0 8px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+}
+
+.mute-trial-days {
+    font-size: 5rem;
+    font-weight: 900;
+    color: var(--mute-teal);
+    margin: 0;
+    line-height: 1;
+    font-family: "Poppins", "Inter", system-ui, sans-serif;
+    letter-spacing: -0.03em;
+}
+
+.mute-trial-unit {
+    font-size: 1.1rem;
+    color: var(--mute-muted);
+    font-weight: 500;
+    margin: 4px 0 24px;
+}
+
+.mute-card--trial-warn .mute-trial-days { color: #d97706; }
+
+.mute-notice-title {
+    font-size: 1.15rem;
+    font-weight: 800;
+    color: var(--mute-text);
+    margin: 0 0 10px;
+}
+
+.mute-notice-text {
+    font-size: 0.9rem;
+    color: var(--mute-muted);
+    margin: 0 0 20px;
+    line-height: 1.8;
+}
+
+.mute-dashboard-note {
+    font-size: 0.82rem;
+    color: var(--mute-muted);
+    margin: 14px 0 0;
+    padding-top: 12px;
+    border-top: 1px solid var(--mute-border);
+}
+
+.mute-dashboard-note a {
+    color: var(--mute-teal);
+    text-decoration: none;
+    font-weight: 600;
+}
+
+.mute-dashboard-note a:hover { text-decoration: underline; }
+
+.mute-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 12px 24px;
+    border-radius: 8px;
+    font-size: 0.9rem;
+    font-weight: 700;
+    text-decoration: none !important;
+    cursor: pointer;
+    transition: all 0.15s ease;
+    line-height: 1;
+    white-space: nowrap;
+}
+
+.mute-btn--primary {
+    background: var(--mute-teal);
+    color: #fff !important;
+    box-shadow: 0 2px 8px rgba(13,148,136,0.3);
+}
+
+.mute-btn--primary:hover {
+    background: var(--mute-teal-dark);
+    box-shadow: 0 4px 12px rgba(13,148,136,0.4);
+    transform: translateY(-1px);
+}
+
+.mute-btn--secondary {
+    background: #fff;
+    color: var(--mute-teal) !important;
+    border: 2px solid var(--mute-teal);
+}
+
+.mute-btn--secondary:hover { background: var(--mute-teal-pale); }
+
+.mute-manual-note {
+    margin-top: 24px;
+    padding: 16px 20px;
+    background: #f1f5f9;
+    border-left: 4px solid var(--mute-teal);
+    border-radius: 0 8px 8px 0;
+    font-size: 0.82rem;
+    color: var(--mute-muted);
+    line-height: 1.8;
+}
+
+.mute-multisite-note {
+    margin-top: 16px;
+    padding: 14px 18px;
+    background: rgba(0,0,0,0.04);
+    border-radius: 8px;
+    font-size: 0.82rem;
+    color: var(--mute-muted);
+    line-height: 1.8;
+}
+
+.mute-wrap p { margin: 0; }
+
+/* ── ブロック数インライン表示（数字大・件小） ── */
+.mute-blocked-inline {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+    margin: 0 0 8px;
+    line-height: 1;
+}
+
+.mute-blocked-unit {
+    font-size: 1.1rem;
+    color: var(--mute-muted);
+    font-weight: 600;
+    margin-bottom: 16px;
+}
+
+/* ── 解約注記（ボタン下の小テキスト） ── */
+.mute-cancel-note {
+    margin: 10px 0 0;
+    font-size: 0.78rem;
+    color: var(--mute-muted);
+    line-height: 1.6;
+}
+
+.mute-cancel-note a {
+    color: var(--mute-teal);
+    text-decoration: none;
+    font-weight: 600;
+}
+
+.mute-cancel-note a:hover {
+    text-decoration: underline;
+}
