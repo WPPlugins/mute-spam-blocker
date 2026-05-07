@@ -3,7 +3,7 @@
  * Plugin Name: MUTE Spam Blocker
  * Plugin URI:  https://mute-it.com/en/
  * Description: Automatically blocks spam from contact forms. No CAPTCHA. No friction. Just one script.
- * Version:     1.0.2
+ * Version:     1.0.3
  * Author:      Ryu-Raku Inc.
  * Author URI:  https://www.ryu-raku.co.jp/
  * License:     GPL-2.0-or-later
@@ -14,7 +14,7 @@
 
 if ( ! defined( 'ABSPATH' ) ) { exit; }
 
-define( 'MUTE_VERSION',    '1.0.2' );
+define( 'MUTE_VERSION',    '1.0.3' );
 define( 'MUTE_API_BASE',   'https://api.mute-it.com' );
 define( 'MUTE_SCRIPT_URL', MUTE_API_BASE . '/client.js' );
 define( 'MUTE_STATUS_URL', MUTE_API_BASE . '/wp/status' );
@@ -62,7 +62,6 @@ function mute_admin_enqueue( $hook ) {
     wp_add_inline_script( 'mute-admin',
         '(function(){' .
         'window.addEventListener("focus",function(){' .
-        'if(!document.getElementById("mute-unregistered-block"))return;' .
         'setTimeout(function(){location.reload();},1500);' .
         '},{once:true});' .
         '})();'
