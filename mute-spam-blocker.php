@@ -1,9 +1,9 @@
 <?php
 /**
  * Plugin Name: MUTE Spam Blocker
- * Plugin URI:  https://mute-it.com/
+ * Plugin URI:  https://mute-it.com/en/
  * Description: Automatically blocks spam from contact forms. No CAPTCHA. No friction. Just one script.
- * Version:     1.0.0
+ * Version:     1.0.1
  * Author:      Ryu-Raku Inc.
  * Author URI:  https://www.ryu-raku.co.jp/
  * License:     GPL-2.0-or-later
@@ -14,13 +14,13 @@
 
 if ( ! defined( 'ABSPATH' ) ) { exit; }
 
-define( 'MUTE_VERSION',    '1.0.0' );
+define( 'MUTE_VERSION',    '1.0.1' );
 define( 'MUTE_API_BASE',   'https://api.mute-it.com' );
 define( 'MUTE_SCRIPT_URL', MUTE_API_BASE . '/client.js' );
 define( 'MUTE_STATUS_URL', MUTE_API_BASE . '/wp/status' );
-define( 'MUTE_DASHBOARD',  'https://mute-it.com/dashboard/' );
-define( 'MUTE_SIGNUP_URL', 'https://mute-it.com/signup/?from=wp' );
-define( 'MUTE_APPLY_URL',  'https://mute-it.com/apply/?from=wp' );
+define( 'MUTE_DASHBOARD',  'https://mute-it.com/en/dashboard/' );
+define( 'MUTE_SIGNUP_URL', 'https://mute-it.com/en/signup/?from=wp' );
+define( 'MUTE_APPLY_URL',  'https://mute-it.com/en/apply/?from=wp' );
 
 // WP 4.6以降は自動ロードのためload_plugin_textdomainは不要
 
@@ -72,7 +72,7 @@ function mute_admin_page() {
     $blocked   = isset( $data['blocked_30days'] ) ? (int) $data['blocked_30days'] : 0;
     $wp_token  = isset( $data['token'] )          ? $data['token']                : '';
     $apply_url = $wp_token
-        ? 'https://mute-it.com/apply/?token=' . rawurlencode( $wp_token ) . '&from=wp'
+        ? 'https://mute-it.com/en/apply/?token=' . rawurlencode( $wp_token ) . '&from=wp'
         : MUTE_APPLY_URL;
     ?>
     <div class="mute-wrap">
