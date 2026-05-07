@@ -4,7 +4,7 @@ Tags:              spam, contact form, spam protection, anti-spam, no captcha
 Requires at least: 5.5
 Tested up to:      6.9
 Requires PHP:      7.4
-Stable tag:        1.0.1
+Stable tag:        1.0.2
 License:           GPL-2.0-or-later
 License URI:       https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -125,11 +125,17 @@ Yes. You can cancel your subscription at any time from the MUTE dashboard at mut
 
 == Screenshots ==
 
-1. MUTE admin panel — trial status with days remaining and blocked spam count
-2. MUTE admin panel — active subscription view
-3. MUTE admin panel — expired trial prompt with upgrade option
+1. MUTE dashboard — JavaScript code setup and trial status
+2. MUTE admin panel — trial status with days remaining and blocked spam count
+3. MUTE admin panel — unregistered state with Start Free Trial button
 
 == Changelog ==
+
+= 1.0.2 =
+* Japanese WordPress users are now directed to the Japanese dashboard.
+
+= 1.0.1 =
+* Minor improvements.
 
 = 1.0.0 =
 * Initial release.
