@@ -310,3 +310,6 @@
 .mute-cancel-note a:hover {
     text-decoration: underline;
 }
+
+/* ── 停止・解約ステータス表示 ── */
+.mute-status--stopped { color: #f43f5e; }

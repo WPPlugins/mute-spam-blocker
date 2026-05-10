@@ -3,7 +3,7 @@
  * Plugin Name: MUTE Spam Blocker
  * Plugin URI:  https://mute-it.com/en/
  * Description: Automatically blocks spam from contact forms. No CAPTCHA. No friction. Just one script.
- * Version:     1.0.3
+ * Version:     1.0.4
  * Author:      Ryu-Raku Inc.
  * Author URI:  https://www.ryu-raku.co.jp/
  * License:     GPL-2.0-or-later
@@ -14,7 +14,7 @@
 
 if ( ! defined( 'ABSPATH' ) ) { exit; }
 
-define( 'MUTE_VERSION',    '1.0.3' );
+define( 'MUTE_VERSION',    '1.0.4' );
 define( 'MUTE_API_BASE',   'https://api.mute-it.com' );
 define( 'MUTE_SCRIPT_URL', MUTE_API_BASE . '/client.js' );
 define( 'MUTE_STATUS_URL', MUTE_API_BASE . '/wp/status' );
@@ -154,6 +154,66 @@ function mute_admin_page() {
         <div class="mute-card mute-card--actions">
             <a href="<?php echo esc_url( MUTE_DASHBOARD ); ?>" target="_blank" rel="noopener" class="mute-btn mute-btn--secondary"><?php esc_html_e( 'Open Dashboard', 'mute-spam-blocker' ); ?></a>
             <a href="<?php echo esc_url( $apply_url ); ?>" target="_blank" rel="noopener" class="mute-btn mute-btn--primary"><?php esc_html_e( 'Upgrade to Paid Plan', 'mute-spam-blocker' ); ?></a>
+        </div>
+
+        <?php elseif ( $status === 'stopped' ) : ?>
+        <div class="mute-card mute-card--expired">
+            <p class="mute-notice-title"><?php esc_html_e( '⚠️ Free trial has ended', 'mute-spam-blocker' ); ?></p>
+            <p class="mute-notice-text"><?php esc_html_e( 'Spam blocking is currently stopped. To continue protection, please subscribe. Your registered email and domain will be carried over automatically.', 'mute-spam-blocker' ); ?></p>
+            <a href="<?php echo esc_url( $apply_url ); ?>" target="_blank" rel="noopener" class="mute-btn mute-btn--primary"><?php esc_html_e( 'Subscribe Now', 'mute-spam-blocker' ); ?></a>
+        </div>
+        <div class="mute-card">
+            <div class="mute-row">
+                <span class="mute-label"><?php esc_html_e( 'Registered Domain', 'mute-spam-blocker' ); ?></span>
+                <span class="mute-value"><?php echo esc_html( $domain ); ?></span>
+            </div>
+            <div class="mute-row">
+                <span class="mute-label"><?php esc_html_e( 'Status', 'mute-spam-blocker' ); ?></span>
+                <span class="mute-value mute-status--stopped"><?php esc_html_e( '⛔ Spam blocking is stopped', 'mute-spam-blocker' ); ?></span>
+            </div>
+            <div class="mute-row">
+                <span class="mute-label"><?php esc_html_e( '📊 Blocked (last 30 days)', 'mute-spam-blocker' ); ?></span>
+                <span class="mute-value mute-blocked"><?php echo esc_html( number_format( $blocked ) ); ?></span>
+            </div>
+            <?php
+            $dashboard_link = '<a href="' . esc_url( MUTE_DASHBOARD ) . '" target="_blank" rel="noopener">' . esc_html__( 'Dashboard', 'mute-spam-blocker' ) . '</a>';
+            /* translators: %s: link to MUTE Dashboard */
+            printf( '<p class="mute-dashboard-note">' . esc_html__( '※ View graphs on your %s.', 'mute-spam-blocker' ) . '</p>', wp_kses( $dashboard_link, array( 'a' => array( 'href' => array(), 'target' => array(), 'rel' => array() ) ) ) );
+            ?>
+        </div>
+        <div class="mute-card mute-card--actions">
+            <a href="<?php echo esc_url( MUTE_DASHBOARD ); ?>" target="_blank" rel="noopener" class="mute-btn mute-btn--secondary"><?php esc_html_e( 'Open Dashboard', 'mute-spam-blocker' ); ?></a>
+            <a href="<?php echo esc_url( $apply_url ); ?>" target="_blank" rel="noopener" class="mute-btn mute-btn--primary"><?php esc_html_e( 'Subscribe Now', 'mute-spam-blocker' ); ?></a>
+        </div>
+
+        <?php elseif ( $status === 'cancelled' ) : ?>
+        <div class="mute-card mute-card--expired">
+            <p class="mute-notice-title"><?php esc_html_e( '⚠️ Subscription has ended', 'mute-spam-blocker' ); ?></p>
+            <p class="mute-notice-text"><?php esc_html_e( 'Your MUTE subscription has been cancelled and spam blocking is currently stopped. To resume protection, please subscribe again. Your registered email and domain will be carried over automatically.', 'mute-spam-blocker' ); ?></p>
+            <a href="<?php echo esc_url( $apply_url ); ?>" target="_blank" rel="noopener" class="mute-btn mute-btn--primary"><?php esc_html_e( 'Subscribe Again', 'mute-spam-blocker' ); ?></a>
+        </div>
+        <div class="mute-card">
+            <div class="mute-row">
+                <span class="mute-label"><?php esc_html_e( 'Registered Domain', 'mute-spam-blocker' ); ?></span>
+                <span class="mute-value"><?php echo esc_html( $domain ); ?></span>
+            </div>
+            <div class="mute-row">
+                <span class="mute-label"><?php esc_html_e( 'Status', 'mute-spam-blocker' ); ?></span>
+                <span class="mute-value mute-status--stopped"><?php esc_html_e( '⛔ Spam blocking is stopped', 'mute-spam-blocker' ); ?></span>
+            </div>
+            <div class="mute-row">
+                <span class="mute-label"><?php esc_html_e( '📊 Blocked (last 30 days)', 'mute-spam-blocker' ); ?></span>
+                <span class="mute-value mute-blocked"><?php echo esc_html( number_format( $blocked ) ); ?></span>
+            </div>
+            <?php
+            $dashboard_link = '<a href="' . esc_url( MUTE_DASHBOARD ) . '" target="_blank" rel="noopener">' . esc_html__( 'Dashboard', 'mute-spam-blocker' ) . '</a>';
+            /* translators: %s: link to MUTE Dashboard */
+            printf( '<p class="mute-dashboard-note">' . esc_html__( '※ View graphs on your %s.', 'mute-spam-blocker' ) . '</p>', wp_kses( $dashboard_link, array( 'a' => array( 'href' => array(), 'target' => array(), 'rel' => array() ) ) ) );
+            ?>
+        </div>
+        <div class="mute-card mute-card--actions">
+            <a href="<?php echo esc_url( MUTE_DASHBOARD ); ?>" target="_blank" rel="noopener" class="mute-btn mute-btn--secondary"><?php esc_html_e( 'Open Dashboard', 'mute-spam-blocker' ); ?></a>
+            <a href="<?php echo esc_url( $apply_url ); ?>" target="_blank" rel="noopener" class="mute-btn mute-btn--primary"><?php esc_html_e( 'Subscribe Again', 'mute-spam-blocker' ); ?></a>
         </div>
 
         <?php elseif ( $status === 'active' ) : ?>

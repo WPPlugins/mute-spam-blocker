@@ -3,10 +3,10 @@
 # This file is distributed under the same license as the MUTE Spam Blocker plugin.
 msgid ""
 msgstr ""
-"Project-Id-Version: MUTE Spam Blocker 1.0.0\n"
+"Project-Id-Version: MUTE Spam Blocker 1.0.4\n"
 "Report-Msgid-Bugs-To: support@mute-it.com\n"
 "POT-Creation-Date: 2026-04-25\n"
-"PO-Revision-Date: 2026-04-25\n"
+"PO-Revision-Date: 2026-05-10\n"
 "Last-Translator: Ryu-Raku Inc. <support@mute-it.com>\n"
 "Language-Team: Japanese\n"
 "Language: ja\n"
@@ -18,8 +18,12 @@ msgstr ""
 msgid "⚠️ Not registered yet"
 msgstr "⚠️ まだ登録されていません"
 
-msgid "To use MUTE, please sign up for a free trial at mute-it.com. After signing up, this page will automatically activate — no reload needed."
-msgstr "MUTEをご利用いただくには、mute-it.comで無料トライアルに登録してください。登録後、このページが自動的に切り替わります。そのまましばらくお待ちください。"
+msgid ""
+"To use MUTE, please sign up for a free trial at mute-it.com. After signing "
+"up, this page will automatically activate — no reload needed."
+msgstr ""
+"MUTEをご利用いただくには、mute-"
+"it.comで無料トライアルに登録してください。登録後、このページが自動的に切り替わります。そのまましばらくお待ちください。"
 
 msgid "Start Free Trial"
 msgstr "無料トライアルに登録する"
@@ -27,7 +31,9 @@ msgstr "無料トライアルに登録する"
 msgid "WordPress Multisite users:"
 msgstr "WordPressマルチサイトをご利用の場合："
 
-msgid "If your sites use different domains, each domain requires a separate MUTE account."
+msgid ""
+"If your sites use different domains, each domain requires a separate MUTE "
+"account."
 msgstr "サイトごとにドメインが異なる場合は、それぞれ個別にアカウントの登録が必要です。"
 
 msgid "Registered Domain"
@@ -66,7 +72,9 @@ msgstr "ダッシュボードを開く"
 msgid "⚠️ Free Trial Expired"
 msgstr "⚠️ 無料トライアルの期限が切れました"
 
-msgid "Spam blocking is currently paused. Please upgrade to a paid plan to continue protection."
+msgid ""
+"Spam blocking is currently paused. Please upgrade to a paid plan to continue"
+" protection."
 msgstr "現在、ブロック機能が停止しています。引き続きご利用いただくには有料プランへの登録が必要です。"
 
 msgid "※ To cancel or change your plan, visit your %s."
@@ -84,5 +92,36 @@ msgstr "mute-it.comへの接続に失敗しました。しばらく経ってか�
 msgid "Previously added the MUTE script manually?"
 msgstr "手動でコードを設置していた場合："
 
-msgid "Please remove the manually placed <script> tag from your site to avoid duplicate insertion."
+msgid ""
+"Please remove the manually placed <script> tag from your site to avoid "
+"duplicate insertion."
 msgstr "このプラグインを有効化した場合は、以前に手動で設置した専用コード（<script>タグ）を必ず削除してください。二重挿入になります。"
+
+msgid "⚠️ Free trial has ended"
+msgstr "⚠️ 無料トライアルが終了しました"
+
+msgid ""
+"Spam blocking is currently stopped. To continue protection, please "
+"subscribe. Your registered email and domain will be carried over "
+"automatically."
+msgstr ""
+"現在、ブロック機能は停止しています。引き続きご利用いただく場合は、正式にお申し込みください。登録済みのメールアドレス・ドメインは自動で引き継がれます。"
+
+msgid "Subscribe Now"
+msgstr "MUTEに申し込む"
+
+msgid "⛔ Spam blocking is stopped"
+msgstr "⛔ ブロック機能は停止しています"
+
+msgid "⚠️ Subscription has ended"
+msgstr "⚠️ サブスクリプションが終了しました"
+
+msgid ""
+"Your MUTE subscription has been cancelled and spam blocking is currently "
+"stopped. To resume protection, please subscribe again. Your registered email"
+" and domain will be carried over automatically."
+msgstr ""
+"MUTEのサブスクリプションがキャンセルされ、現在ブロック機能は停止しています。引き続きご利用いただく場合は、再度お申し込みください。登録済みのメールアドレス・ドメインは自動で引き継がれます。"
+
+msgid "Subscribe Again"
+msgstr "再度お申し込みする"
