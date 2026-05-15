@@ -4,7 +4,7 @@ Tags:              spam, contact form, spam protection, anti-spam, no captcha
 Requires at least: 5.5
 Tested up to:      6.9
 Requires PHP:      7.4
-Stable tag:        1.0.4
+Stable tag:        1.0.5
 License:           GPL-2.0-or-later
 License URI:       https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -130,6 +130,9 @@ Yes. You can cancel your subscription at any time from the MUTE dashboard at mut
 3. MUTE admin panel — unregistered state with Start Free Trial button
 
 == Changelog ==
+
+= 1.0.5 =
+* Fixed Japanese translation for subscription buttons (changed to "有料プランに申し込む").
 
 = 1.0.3 =
 * Admin panel now auto-reloads on focus for all states, including after paid plan upgrade.

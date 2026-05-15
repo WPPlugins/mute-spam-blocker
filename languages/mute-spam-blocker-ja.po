@@ -3,10 +3,10 @@
 # This file is distributed under the same license as the MUTE Spam Blocker plugin.
 msgid ""
 msgstr ""
-"Project-Id-Version: MUTE Spam Blocker 1.0.4\n"
+"Project-Id-Version: MUTE Spam Blocker 1.0.5\n"
 "Report-Msgid-Bugs-To: support@mute-it.com\n"
 "POT-Creation-Date: 2026-04-25\n"
-"PO-Revision-Date: 2026-05-10\n"
+"PO-Revision-Date: 2026-05-16\n"
 "Last-Translator: Ryu-Raku Inc. <support@mute-it.com>\n"
 "Language-Team: Japanese\n"
 "Language: ja\n"
@@ -64,7 +64,7 @@ msgid "days"
 msgstr "日"
 
 msgid "Upgrade to Paid Plan"
-msgstr "有料プランに登録する"
+msgstr "有料プランに申し込む"
 
 msgid "Open Dashboard"
 msgstr "ダッシュボードを開く"
@@ -108,13 +108,13 @@ msgstr ""
 "現在、ブロック機能は停止しています。引き続きご利用いただく場合は、正式にお申し込みください。登録済みのメールアドレス・ドメインは自動で引き継がれます。"
 
 msgid "Subscribe Now"
-msgstr "MUTEに申し込む"
+msgstr "有料プランに申し込む"
 
 msgid "⛔ Spam blocking is stopped"
 msgstr "⛔ ブロック機能は停止しています"
 
 msgid "⚠️ Subscription has ended"
-msgstr "⚠️ サブスクリプションが終了しました"
+msgstr "⚠️ 有料プランが終了しました"
 
 msgid ""
 "Your MUTE subscription has been cancelled and spam blocking is currently "
@@ -124,4 +124,4 @@ msgstr ""
 "MUTEのサブスクリプションがキャンセルされ、現在ブロック機能は停止しています。引き続きご利用いただく場合は、再度お申し込みください。登録済みのメールアドレス・ドメインは自動で引き継がれます。"
 
 msgid "Subscribe Again"
-msgstr "再度お申し込みする"
+msgstr "有料プランに申し込む"
