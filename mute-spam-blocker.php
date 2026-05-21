@@ -3,7 +3,7 @@
  * Plugin Name: MUTE Spam Blocker
  * Plugin URI:  https://mute-it.com/en/
  * Description: Automatically blocks spam from contact forms. No CAPTCHA. No friction. Just one script.
- * Version:     1.0.5
+ * Version:     1.0.6
  * Author:      Ryu-Raku Inc.
  * Author URI:  https://www.ryu-raku.co.jp/
  * License:     GPL-2.0-or-later
@@ -14,7 +14,7 @@
 
 if ( ! defined( 'ABSPATH' ) ) { exit; }
 
-define( 'MUTE_VERSION',    '1.0.4' );
+define( 'MUTE_VERSION',    '1.0.6' );
 define( 'MUTE_API_BASE',   'https://api.mute-it.com' );
 define( 'MUTE_SCRIPT_URL', MUTE_API_BASE . '/client.js' );
 define( 'MUTE_STATUS_URL', MUTE_API_BASE . '/wp/status' );
@@ -89,7 +89,7 @@ function mute_admin_page() {
         <div class="mute-card mute-card--warn" id="mute-unregistered-block">
             <p class="mute-notice-title"><?php esc_html_e( '⚠️ Not registered yet', 'mute-spam-blocker' ); ?></p>
             <p class="mute-notice-text"><?php esc_html_e( 'To use MUTE, please sign up for a free trial at mute-it.com. After signing up, this page will automatically activate — no reload needed.', 'mute-spam-blocker' ); ?></p>
-            <a href="<?php echo esc_url( MUTE_SIGNUP_URL ); ?>" target="_blank" rel="noopener" class="mute-btn mute-btn--primary"><?php esc_html_e( 'Start Free Trial', 'mute-spam-blocker' ); ?></a>
+            <a href="<?php echo esc_url( mute_base_url() . 'signup/?from=wp&domain=' . rawurlencode( get_site_url() ) ); ?>" target="_blank" rel="noopener" class="mute-btn mute-btn--primary"><?php esc_html_e( 'Start Free Trial', 'mute-spam-blocker' ); ?></a>
             <div class="mute-multisite-note">
                 <strong><?php esc_html_e( 'WordPress Multisite users:', 'mute-spam-blocker' ); ?></strong>
                 <?php esc_html_e( 'If your sites use different domains, each domain requires a separate MUTE account.', 'mute-spam-blocker' ); ?>
