@@ -3,7 +3,7 @@
  * Plugin Name: MUTE Spam Blocker
  * Plugin URI:  https://mute-it.com/en/
  * Description: Automatically blocks spam from contact forms. No CAPTCHA. No friction. Just one script.
- * Version:     1.0.7
+ * Version:     1.0.8
  * Author:      Ryu-Raku Inc.
  * Author URI:  https://www.ryu-raku.co.jp/
  * License:     GPL-2.0-or-later
@@ -14,7 +14,7 @@
 
 if ( ! defined( 'ABSPATH' ) ) { exit; }
 
-define( 'MUTE_VERSION',    '1.0.7' );
+define( 'MUTE_VERSION',    '1.0.8' );
 define( 'MUTE_API_BASE',   'https://api.mute-it.com' );
 define( 'MUTE_VERIFY_URL', MUTE_API_BASE . '/verify' );
 define( 'MUTE_SCRIPT_URL', MUTE_API_BASE . '/client.js' );
@@ -275,6 +275,18 @@ function mute_uninstall() {
 
 // ── 直接POSTブロック ────────────────────────────────────────────────────────────
 
+// バックグラウンドでスパムIPを報告するWP-Cronイベント
+add_action( 'mute_report_spam_ip_event', 'mute_report_spam_ip' );
+function mute_report_spam_ip( $ip ) {
+    if ( empty( $ip ) ) return;
+    $domain = parse_url( home_url(), PHP_URL_HOST );
+    wp_remote_post( MUTE_API_BASE . '/report-spam-ip', array(
+        'timeout' => 5,
+        'body'    => json_encode( array( 'ip' => $ip, 'domain' => $domain ) ),
+        'headers' => array( 'Content-Type' => 'application/json' ),
+    ) );
+}
+
 function mute_verify_token( $token ) {
     if ( empty( $token ) ) return false;
     $response = wp_remote_get( MUTE_VERIFY_URL . '?token=' . rawurlencode( $token ), array(
@@ -304,6 +316,25 @@ function mute_check_direct_post() {
 
     // トークン検証（タイムアウト・KVエラー時は通す）
     if ( ! mute_verify_token( $token ) ) {
+        $ip = $_SERVER['HTTP_CF_CONNECTING_IP']
+            ?? $_SERVER['HTTP_X_FORWARDED_FOR']
+            ?? $_SERVER['REMOTE_ADDR']
+            ?? '';
+
+        // WP-Cronでバックグラウンド実行（フォーム送信レスポンスに影響しない）
+        if ( defined( 'DISABLE_WP_CRON' ) && DISABLE_WP_CRON ) {
+            // WP-Cron無効時はフォールバック（blocking:false・失敗しても無視）
+            $domain = parse_url( home_url(), PHP_URL_HOST );
+            wp_remote_post( MUTE_API_BASE . '/report-spam-ip', array(
+                'timeout'  => 1,
+                'blocking' => false,
+                'body'     => json_encode( array( 'ip' => $ip, 'domain' => $domain ) ),
+                'headers'  => array( 'Content-Type' => 'application/json' ),
+            ) );
+        } elseif ( ! wp_next_scheduled( 'mute_report_spam_ip_event', array( $ip ) ) ) {
+            wp_schedule_single_event( time(), 'mute_report_spam_ip_event', array( $ip ) );
+        }
+
         // Botとして処理：何もせず終了（エラー表示なし）
         status_header( 200 ); // 403ではなく200を返してBotを混乱させる
         exit;
