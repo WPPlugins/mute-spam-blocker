@@ -3,7 +3,7 @@
  * Plugin Name: MUTE Spam Blocker
  * Plugin URI:  https://mute-it.com/en/
  * Description: Automatically blocks spam from contact forms. No CAPTCHA. No friction. Just one script.
- * Version:     1.0.6
+ * Version:     1.0.7
  * Author:      Ryu-Raku Inc.
  * Author URI:  https://www.ryu-raku.co.jp/
  * License:     GPL-2.0-or-later
@@ -14,8 +14,9 @@
 
 if ( ! defined( 'ABSPATH' ) ) { exit; }
 
-define( 'MUTE_VERSION',    '1.0.6' );
+define( 'MUTE_VERSION',    '1.0.7' );
 define( 'MUTE_API_BASE',   'https://api.mute-it.com' );
+define( 'MUTE_VERIFY_URL', MUTE_API_BASE . '/verify' );
 define( 'MUTE_SCRIPT_URL', MUTE_API_BASE . '/client.js' );
 define( 'MUTE_STATUS_URL', MUTE_API_BASE . '/wp/status' );
 function mute_base_url() {
@@ -270,4 +271,41 @@ function mute_admin_page() {
 register_uninstall_hook( __FILE__, 'mute_uninstall' );
 function mute_uninstall() {
     // 将来wp_optionsに保存するデータがあればここで削除
+}
+
+// ── 直接POSTブロック ────────────────────────────────────────────────────────────
+
+function mute_verify_token( $token ) {
+    if ( empty( $token ) ) return false;
+    $response = wp_remote_get( MUTE_VERIFY_URL . '?token=' . rawurlencode( $token ), array(
+        'timeout' => 3,
+    ) );
+    // タイムアウト・エラー時は可用性優先で通す
+    if ( is_wp_error( $response ) ) return true;
+    if ( wp_remote_retrieve_response_code( $response ) !== 200 ) return true;
+    $body = json_decode( wp_remote_retrieve_body( $response ), true );
+    return isset( $body['ok'] ) && $body['ok'] === true;
+}
+
+add_action( 'init', 'mute_check_direct_post' );
+function mute_check_direct_post() {
+    // 管理画面・AJAX・REST APIは除外（WP管理機能を壊さないため）
+    if ( is_admin() ) return;
+    if ( wp_doing_ajax() ) return;
+    if ( defined( 'REST_REQUEST' ) && REST_REQUEST ) return;
+    // POSTリクエストのみ対象
+    if ( $_SERVER['REQUEST_METHOD'] !== 'POST' ) return;
+    // WP本体のログイン処理は除外
+    if ( isset( $_POST['wp-submit'] ) ) return;
+    // WooCommerce有効時は一律除外（init時点ではis_checkout()/is_cart()が使えないため）
+    if ( function_exists( 'WC' ) ) return;
+
+    $token = isset( $_POST['mute_token'] ) ? sanitize_text_field( $_POST['mute_token'] ) : '';
+
+    // トークン検証（タイムアウト・KVエラー時は通す）
+    if ( ! mute_verify_token( $token ) ) {
+        // Botとして処理：何もせず終了（エラー表示なし）
+        status_header( 200 ); // 403ではなく200を返してBotを混乱させる
+        exit;
+    }
 }
