@@ -1,14 +1,14 @@
-=== MUTE Spam Blocker ===
+=== MUTE – Contact Form Spam Blocker ===
 Contributors:      rrk14mat
-Tags:              spam, contact form, spam protection, anti-spam, no captcha
+Tags: contact form spam, spam protection, antispam, contact form, form spam
 Requires at least: 5.5
 Tested up to:      7.0
 Requires PHP:      7.4
-Stable tag:        1.0.6
+Stable tag:        1.0.9
 License:           GPL-2.0-or-later
 License URI:       https://www.gnu.org/licenses/gpl-2.0.html
 
-Stop contact form spam automatically. No CAPTCHA. No friction. No code changes. Just one script.
+Block contact form spam and sales emails automatically. No CAPTCHA. No friction. No code changes.
 
 == Description ==
 
@@ -85,11 +85,13 @@ This plugin connects to an external service operated by Ryu-Raku Inc. to provide
 
 == Installation ==
 
-1. Install the plugin directly from the WordPress plugin directory.
-2. Activate the plugin through the **Plugins** menu in WordPress.
-3. Go to **MUTE** in your WordPress admin menu.
-4. If you haven\'t registered yet, click **"Start Free Trial"** and sign up at mute-it.com/en/.
-5. Once registered, the spam blocker activates automatically — no further configuration needed.
+1. Go to **Plugins > Add New** in your WordPress admin panel.
+2. Search for **MUTE**.
+3. Click **Install Now**, then click **Activate**.
+4. Open the **MUTE** menu in your WordPress admin panel.
+5. Click **"Start Free Trial"**.
+6. Enter your name, company name, and email address, then click **"Start My 14-Day Free Trial"**.
+7. Once registered, the spam blocker starts automatically — no additional setup needed.
 
 **Note:** If you previously added the MUTE script tag manually, please remove it after activating this plugin to avoid duplicate insertion.
 
@@ -134,6 +136,15 @@ Yes. You can cancel your subscription at any time from the MUTE dashboard at mut
 3. MUTE admin panel — unregistered state with Start Free Trial button
 
 == Changelog ==
+
+= 1.0.9 =
+* Compatibility and stability improvements.
+
+= 1.0.8 =
+* Added automatic spam IP reporting in the background.
+
+= 1.0.7 =
+* Improved bot detection accuracy.
 
 = 1.0.6 =
 * When signing up from WordPress, the site domain is now pre-filled automatically on the registration page.
