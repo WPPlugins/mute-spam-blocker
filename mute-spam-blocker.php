@@ -3,7 +3,7 @@
  * Plugin Name: MUTE Spam Blocker
  * Plugin URI:  https://mute-it.com/en/
  * Description: Automatically blocks spam from contact forms. No CAPTCHA. No friction. Just one script.
- * Version:     1.0.9
+ * Version:     1.0.10
  * Author:      Ryu-Raku Inc.
  * Author URI:  https://www.ryu-raku.co.jp/
  * License:     GPL-2.0-or-later
@@ -14,7 +14,7 @@
 
 if ( ! defined( 'ABSPATH' ) ) { exit; }
 
-define( 'MUTE_VERSION',    '1.0.9' );
+define( 'MUTE_VERSION',    '1.0.10' );
 define( 'MUTE_API_BASE',   'https://api.mute-it.com' );
 define( 'MUTE_VERIFY_URL', MUTE_API_BASE . '/verify' );
 define( 'MUTE_SCRIPT_URL', MUTE_API_BASE . '/client.js' );
@@ -307,17 +307,73 @@ function mute_check_direct_post() {
     // ── WP本体・管理系のPOSTは一切触らない ─────────────────────────
     if ( is_admin() ) return;                                    // 管理画面
     if ( wp_doing_ajax() ) return;                               // admin-ajax
-    if ( defined( 'REST_REQUEST' ) && REST_REQUEST ) return;     // REST（定数が定義済みの場合）
+    if ( defined( 'REST_REQUEST' ) && REST_REQUEST ) {           // REST（定数が定義済みの場合）
+        // REST APIリクエストでも、mute_tokenが無ければ従来通りスルー（Gutenberg等を壊さない）
+        // mute_tokenが有る = CF7等のMUTE対応フォーム送信 → 下の検証に進む
+        if ( ! isset( $_POST['mute_token'] ) ) return;
+    }
     if ( defined( 'XMLRPC_REQUEST' ) && XMLRPC_REQUEST ) return; // XML-RPC
     if ( defined( 'DOING_CRON' ) && DOING_CRON ) return;         // WP-Cron
     if ( isset( $_POST['wp-submit'] ) ) return;                  // ログイン等のWPコアフォーム
 
-    // initフック時点ではREST_REQUEST定数が未定義のため、URLでもREST API等を検出して除外
-    if ( isset( $_GET['rest_route'] ) ) return;                  // ?rest_route= 形式のREST
+    // initフック時点ではREST_REQUEST定数が未定義のため、URLでもREST API等を検出して除外。
+    // $req_path は対策C（CF7 feedback検出）でも使うため、rest_routeチェックより前で算出する。
     $req_path = wp_parse_url( isset( $_SERVER['REQUEST_URI'] ) ? $_SERVER['REQUEST_URI'] : '', PHP_URL_PATH );
+
+    // ── 対策C: CF7 feedbackエンドポイントへのtoken省略POSTを検出・IP通知（fail-open維持） ──
+    //   このコードは「観測とIP蓄積」のみ。リクエストは止めない（return / exit しない）。
+    //   目的: 1回目のスパムは通るが、IPを記録することで2回目以降を全契約サイトで防御可能にする。
+    //   MUTE APIダウン時も、report-spam-ipへの通知が失敗するだけでCF7送信自体には影響しない。
+    $is_cf7_feedback = false;
+    // Pretty Permalink経路: /wp-json/contact-form-7/v*/contact-forms/*/feedback
+    // 多言語プレフィックス（/ja/, /en/等）にも対応するため部分一致で判定
+    if ( $req_path && preg_match( '#/contact-form-7/v\d+/contact-forms/\d+/feedback#', $req_path ) ) {
+        $is_cf7_feedback = true;
+    }
+    // Plain Permalink経路: ?rest_route=/contact-form-7/v*/contact-forms/*/feedback
+    // $_GET['rest_route'] は配列で来る攻撃を考慮し、is_string ガードを入れる（PHP 8 で TypeError回避）
+    if ( isset( $_GET['rest_route'] )
+         && is_string( $_GET['rest_route'] )
+         && preg_match( '#/contact-form-7/v\d+/contact-forms/\d+/feedback#', wp_unslash( $_GET['rest_route'] ) ) ) {
+        $is_cf7_feedback = true;
+    }
+    if ( $is_cf7_feedback && ! isset( $_POST['mute_token'] ) ) {
+        // フォームページを踏まずに直接POSTしているボットの可能性が高い。
+        // IP情報のみMUTE本体に通知し、spam_ip KVに蓄積させる（blocking=false で遅延なし）。
+        $ip = $_SERVER['HTTP_CF_CONNECTING_IP']
+            ?? $_SERVER['HTTP_X_FORWARDED_FOR']
+            ?? $_SERVER['REMOTE_ADDR']
+            ?? '';
+        if ( $ip ) {
+            if ( defined( 'DISABLE_WP_CRON' ) && DISABLE_WP_CRON ) {
+                $domain = parse_url( home_url(), PHP_URL_HOST );
+                wp_remote_post( MUTE_API_BASE . '/report-spam-ip', array(
+                    'timeout'  => 1,
+                    'blocking' => false,
+                    'body'     => json_encode( array(
+                        'ip'     => $ip,
+                        'domain' => $domain,
+                        'reason' => 'cf7_token_missing', // 分類のため付与
+                    ) ),
+                    'headers'  => array( 'Content-Type' => 'application/json' ),
+                ) );
+            } elseif ( ! wp_next_scheduled( 'mute_report_spam_ip_event', array( $ip ) ) ) {
+                wp_schedule_single_event( time(), 'mute_report_spam_ip_event', array( $ip ) );
+            }
+        }
+        // return / exit はしない。CF7の通常処理に進む（fail-open維持）。
+    }
+
+    if ( isset( $_GET['rest_route'] ) ) {                        // ?rest_route= 形式のREST
+        // Plain permalinkサイトのREST APIでも、mute_tokenが無ければ従来通りスルー
+        if ( ! isset( $_POST['mute_token'] ) ) return;
+    }
     if ( $req_path ) {
         $rest_prefix = '/' . trim( rest_get_url_prefix(), '/' ) . '/'; // 通常 /wp-json/
-        if ( strpos( $req_path, $rest_prefix ) !== false )           return; // /wp-json/（サブディレクトリ含む）
+        if ( strpos( $req_path, $rest_prefix ) !== false ) {         // /wp-json/（サブディレクトリ含む）
+            // REST APIパスでも、mute_tokenが無ければ従来通りスルー
+            if ( ! isset( $_POST['mute_token'] ) ) return;
+        }
         if ( strpos( $req_path, 'wp-comments-post.php' ) !== false ) return; // コメント投稿
         if ( strpos( $req_path, 'wp-login.php' ) !== false )         return; // ログイン
         if ( strpos( $req_path, 'xmlrpc.php' ) !== false )           return; // XML-RPC
@@ -325,7 +381,10 @@ function mute_check_direct_post() {
     }
 
     // WooCommerce有効時は一律除外（init時点ではis_checkout()/is_cart()が使えないため）
-    if ( function_exists( 'WC' ) ) return;
+    if ( function_exists( 'WC' ) ) {
+        // WooCommerce有効サイトでも、mute_tokenが無ければ従来通り一律除外
+        if ( ! isset( $_POST['mute_token'] ) ) return;
+    }
 
     // ── 肝：MUTEのトークン欄が無い送信はMUTE対象外。一切触らない ──
     //   client.jsは保護対象フォームにのみ mute_token(hidden) を差し込む（worker.js 1956–1961行）。

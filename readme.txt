@@ -4,7 +4,7 @@ Tags: contact form spam, spam protection, antispam, contact form, form spam
 Requires at least: 5.5
 Tested up to:      7.0
 Requires PHP:      7.4
-Stable tag:        1.0.9
+Stable tag:        1.0.10
 License:           GPL-2.0-or-later
 License URI:       https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -136,6 +136,11 @@ Yes. You can cancel your subscription at any time from the MUTE dashboard at mut
 3. MUTE admin panel — unregistered state with Start Free Trial button
 
 == Changelog ==
+
+= 1.0.10 =
+* Improved compatibility with Contact Form 7.
+* Enhanced spam detection accuracy.
+* Strengthened internal processing compatibility.
 
 = 1.0.9 =
 * Compatibility and stability improvements.
