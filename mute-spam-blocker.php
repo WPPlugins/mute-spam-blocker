@@ -3,7 +3,7 @@
  * Plugin Name: MUTE Spam Blocker
  * Plugin URI:  https://mute-it.com/en/
  * Description: Automatically blocks spam from contact forms. No CAPTCHA. No friction. Just one script.
- * Version:     1.0.10
+ * Version:     1.0.11
  * Author:      Ryu-Raku Inc.
  * Author URI:  https://www.ryu-raku.co.jp/
  * License:     GPL-2.0-or-later
@@ -14,7 +14,7 @@
 
 if ( ! defined( 'ABSPATH' ) ) { exit; }
 
-define( 'MUTE_VERSION',    '1.0.10' );
+define( 'MUTE_VERSION',    '1.0.11' );
 define( 'MUTE_API_BASE',   'https://api.mute-it.com' );
 define( 'MUTE_VERIFY_URL', MUTE_API_BASE . '/verify' );
 define( 'MUTE_SCRIPT_URL', MUTE_API_BASE . '/client.js' );
@@ -361,7 +361,54 @@ function mute_check_direct_post() {
                 wp_schedule_single_event( time(), 'mute_report_spam_ip_event', array( $ip ) );
             }
         }
-        // return / exit はしない。CF7の通常処理に進む（fail-open維持）。
+
+        // ── ヘッダー検証 + UA判定スコアリング（v1.0.11・タイプ2 Bot対策）──
+        //   対象は tokenless の CF7 feedback 直POST のみ（正規送信は client.js が
+        //   mute_token を注入するためこのブロックに到達しない＝誤ブロックしない）。
+        $header_score = 0;
+        $home_host    = (string) parse_url( home_url(), PHP_URL_HOST );
+        $referer      = isset( $_SERVER['HTTP_REFERER'] )         ? $_SERVER['HTTP_REFERER']         : '';
+        $accept_lang  = isset( $_SERVER['HTTP_ACCEPT_LANGUAGE'] ) ? $_SERVER['HTTP_ACCEPT_LANGUAGE'] : '';
+        $content_type = isset( $_SERVER['CONTENT_TYPE'] )         ? $_SERVER['CONTENT_TYPE']         : '';
+        $user_agent   = isset( $_SERVER['HTTP_USER_AGENT'] )      ? $_SERVER['HTTP_USER_AGENT']      : '';
+
+        if ( empty( $referer ) || ( $home_host !== '' && strpos( $referer, $home_host ) === false ) ) {
+            $header_score++;
+        }
+        if ( empty( $accept_lang ) )                                  $header_score++;
+        if ( stripos( $content_type, 'application/json' ) !== false ) $header_score += 2;
+
+        // UAブラックリスト判定（worker.js の UA_BLACKLIST_PATTERNS と必ず同期すること）
+        $ua_blacklist = array(
+            '/auto-former/i',
+            '/python-requests/i',
+            '/python-urllib/i',
+            '/^python\//i',
+            '/^curl\//i',
+            '/^wget\//i',
+            '/^go-http-client\//i',
+            '/^java\//i',
+            '/^php\//i',
+            '/^ruby/i',
+            '/^perl/i',
+            '/scrapy/i',
+            '/^axios\//i',
+            '/^node-fetch\//i',
+            '/^okhttp\//i',
+        );
+        foreach ( $ua_blacklist as $pattern ) {
+            if ( preg_match( $pattern, $user_agent ) ) {
+                $header_score += 2;
+                break;
+            }
+        }
+
+        // スコア3点以上＝明白なBot → 1通目から遮断（403ではなく200でBotを混乱させる）。
+        // 3点未満は exit せず、上のIP通報のみ行って CF7 の通常処理に進む（fail-open維持）。
+        if ( $header_score >= 3 ) {
+            status_header( 200 );
+            exit;
+        }
     }
 
     if ( isset( $_GET['rest_route'] ) ) {                        // ?rest_route= 形式のREST
