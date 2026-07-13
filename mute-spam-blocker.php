@@ -1,9 +1,9 @@
 <?php
 /**
- * Plugin Name: MUTE Spam Blocker
+ * Plugin Name: MUTE – Contact Form Spam Blocker
  * Plugin URI:  https://mute-it.com/en/
  * Description: Automatically blocks spam from contact forms. No CAPTCHA. No friction. Just one script.
- * Version:     1.0.11
+ * Version:     1.0.12
  * Author:      Ryu-Raku Inc.
  * Author URI:  https://www.ryu-raku.co.jp/
  * License:     GPL-2.0-or-later
@@ -279,7 +279,7 @@ function mute_uninstall() {
 add_action( 'mute_report_spam_ip_event', 'mute_report_spam_ip' );
 function mute_report_spam_ip( $ip ) {
     if ( empty( $ip ) ) return;
-    $domain = parse_url( home_url(), PHP_URL_HOST );
+    $domain = wp_parse_url( home_url(), PHP_URL_HOST );
     wp_remote_post( MUTE_API_BASE . '/report-spam-ip', array(
         'timeout' => 5,
         'body'    => json_encode( array( 'ip' => $ip, 'domain' => $domain ) ),
@@ -301,8 +301,14 @@ function mute_verify_token( $token ) {
 
 add_action( 'init', 'mute_check_direct_post' );
 function mute_check_direct_post() {
+    // このハンドラは公開POST（CF7・コメント等 “MUTE が発行していない他者フォーム”）を
+    // 傍受してボットを判定する処理。正規送信にはサイト発行の nonce が存在しないため、
+    // WP 標準 nonce 検証は適用不可。真正性は mute_token + サーバ側 /verify で担保する。
+    // よって NonceVerification 系は本関数内でのみ抑制する（挙動は不変）。
+    // phpcs:disable WordPress.Security.NonceVerification.Missing, WordPress.Security.NonceVerification.Recommended -- Public interceptor of third-party form POSTs; no site-issued nonce exists. Authenticity is enforced via mute_token + server-side /verify.
+
     // POSTリクエスト以外は対象外
-    if ( $_SERVER['REQUEST_METHOD'] !== 'POST' ) return;
+    if ( ! isset( $_SERVER['REQUEST_METHOD'] ) || 'POST' !== sanitize_text_field( wp_unslash( $_SERVER['REQUEST_METHOD'] ) ) ) return;
 
     // ── WP本体・管理系のPOSTは一切触らない ─────────────────────────
     if ( is_admin() ) return;                                    // 管理画面
@@ -318,7 +324,7 @@ function mute_check_direct_post() {
 
     // initフック時点ではREST_REQUEST定数が未定義のため、URLでもREST API等を検出して除外。
     // $req_path は対策C（CF7 feedback検出）でも使うため、rest_routeチェックより前で算出する。
-    $req_path = wp_parse_url( isset( $_SERVER['REQUEST_URI'] ) ? $_SERVER['REQUEST_URI'] : '', PHP_URL_PATH );
+    $req_path = wp_parse_url( isset( $_SERVER['REQUEST_URI'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REQUEST_URI'] ) ) : '', PHP_URL_PATH );
 
     // ── 対策C: CF7 feedbackエンドポイントへのtoken省略POSTを検出・IP通知（fail-open維持） ──
     //   このコードは「観測とIP蓄積」のみ。リクエストは止めない（return / exit しない）。
@@ -334,19 +340,21 @@ function mute_check_direct_post() {
     // $_GET['rest_route'] は配列で来る攻撃を考慮し、is_string ガードを入れる（PHP 8 で TypeError回避）
     if ( isset( $_GET['rest_route'] )
          && is_string( $_GET['rest_route'] )
-         && preg_match( '#/contact-form-7/v\d+/contact-forms/\d+/feedback#', wp_unslash( $_GET['rest_route'] ) ) ) {
+         && preg_match( '#/contact-form-7/v\d+/contact-forms/\d+/feedback#', sanitize_text_field( wp_unslash( $_GET['rest_route'] ) ) ) ) {
         $is_cf7_feedback = true;
     }
     if ( $is_cf7_feedback && ! isset( $_POST['mute_token'] ) ) {
         // フォームページを踏まずに直接POSTしているボットの可能性が高い。
         // IP情報のみMUTE本体に通知し、spam_ip KVに蓄積させる（blocking=false で遅延なし）。
-        $ip = $_SERVER['HTTP_CF_CONNECTING_IP']
+        $ip = sanitize_text_field( wp_unslash(
+            $_SERVER['HTTP_CF_CONNECTING_IP']
             ?? $_SERVER['HTTP_X_FORWARDED_FOR']
             ?? $_SERVER['REMOTE_ADDR']
-            ?? '';
+            ?? ''
+        ) );
         if ( $ip ) {
             if ( defined( 'DISABLE_WP_CRON' ) && DISABLE_WP_CRON ) {
-                $domain = parse_url( home_url(), PHP_URL_HOST );
+                $domain = wp_parse_url( home_url(), PHP_URL_HOST );
                 wp_remote_post( MUTE_API_BASE . '/report-spam-ip', array(
                     'timeout'  => 1,
                     'blocking' => false,
@@ -366,11 +374,11 @@ function mute_check_direct_post() {
         //   対象は tokenless の CF7 feedback 直POST のみ（正規送信は client.js が
         //   mute_token を注入するためこのブロックに到達しない＝誤ブロックしない）。
         $header_score = 0;
-        $home_host    = (string) parse_url( home_url(), PHP_URL_HOST );
-        $referer      = isset( $_SERVER['HTTP_REFERER'] )         ? $_SERVER['HTTP_REFERER']         : '';
-        $accept_lang  = isset( $_SERVER['HTTP_ACCEPT_LANGUAGE'] ) ? $_SERVER['HTTP_ACCEPT_LANGUAGE'] : '';
-        $content_type = isset( $_SERVER['CONTENT_TYPE'] )         ? $_SERVER['CONTENT_TYPE']         : '';
-        $user_agent   = isset( $_SERVER['HTTP_USER_AGENT'] )      ? $_SERVER['HTTP_USER_AGENT']      : '';
+        $home_host    = (string) wp_parse_url( home_url(), PHP_URL_HOST );
+        $referer      = isset( $_SERVER['HTTP_REFERER'] )         ? sanitize_text_field( wp_unslash( $_SERVER['HTTP_REFERER'] ) )         : '';
+        $accept_lang  = isset( $_SERVER['HTTP_ACCEPT_LANGUAGE'] ) ? sanitize_text_field( wp_unslash( $_SERVER['HTTP_ACCEPT_LANGUAGE'] ) ) : '';
+        $content_type = isset( $_SERVER['CONTENT_TYPE'] )         ? sanitize_text_field( wp_unslash( $_SERVER['CONTENT_TYPE'] ) )         : '';
+        $user_agent   = isset( $_SERVER['HTTP_USER_AGENT'] )      ? sanitize_text_field( wp_unslash( $_SERVER['HTTP_USER_AGENT'] ) )      : '';
 
         if ( empty( $referer ) || ( $home_host !== '' && strpos( $referer, $home_host ) === false ) ) {
             $header_score++;
@@ -440,19 +448,21 @@ function mute_check_direct_post() {
     if ( ! isset( $_POST['mute_token'] ) ) return;
 
     // ── ここから先は「MUTE保護フォームからの送信」とみなしトークンを検証 ──
-    $token = sanitize_text_field( $_POST['mute_token'] );
+    $token = sanitize_text_field( wp_unslash( $_POST['mute_token'] ) );
 
     // トークン検証（タイムアウト・KVエラー時は通す）
     if ( ! mute_verify_token( $token ) ) {
-        $ip = $_SERVER['HTTP_CF_CONNECTING_IP']
+        $ip = sanitize_text_field( wp_unslash(
+            $_SERVER['HTTP_CF_CONNECTING_IP']
             ?? $_SERVER['HTTP_X_FORWARDED_FOR']
             ?? $_SERVER['REMOTE_ADDR']
-            ?? '';
+            ?? ''
+        ) );
 
         // WP-Cronでバックグラウンド実行（フォーム送信レスポンスに影響しない）
         if ( defined( 'DISABLE_WP_CRON' ) && DISABLE_WP_CRON ) {
             // WP-Cron無効時はフォールバック（blocking:false・失敗しても無視）
-            $domain = parse_url( home_url(), PHP_URL_HOST );
+            $domain = wp_parse_url( home_url(), PHP_URL_HOST );
             wp_remote_post( MUTE_API_BASE . '/report-spam-ip', array(
                 'timeout'  => 1,
                 'blocking' => false,
@@ -467,4 +477,5 @@ function mute_check_direct_post() {
         status_header( 200 ); // 403ではなく200を返してBotを混乱させる
         exit;
     }
+    // phpcs:enable WordPress.Security.NonceVerification.Missing, WordPress.Security.NonceVerification.Recommended
 }
