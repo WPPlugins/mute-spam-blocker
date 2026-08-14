@@ -3,7 +3,7 @@
  * Plugin Name: MUTE – Contact Form Spam Blocker
  * Plugin URI:  https://mute-it.com/en/
  * Description: Automatically blocks spam from contact forms. No CAPTCHA. No friction. Just one script.
- * Version:     1.0.13
+ * Version:     1.0.14
  * Author:      Ryu-Raku Inc.
  * Author URI:  https://www.ryu-raku.co.jp/
  * License:     GPL-2.0-or-later
@@ -14,7 +14,7 @@
 
 if ( ! defined( 'ABSPATH' ) ) { exit; }
 
-define( 'MUTE_VERSION',    '1.0.13' );
+define( 'MUTE_VERSION',    '1.0.14' );
 define( 'MUTE_API_BASE',   'https://api.mute-it.com' );
 define( 'MUTE_VERIFY_URL', MUTE_API_BASE . '/verify' );
 define( 'MUTE_SCRIPT_URL', MUTE_API_BASE . '/client.js' );
@@ -389,8 +389,26 @@ function mute_check_direct_post() {
         $content_type = isset( $_SERVER['CONTENT_TYPE'] )         ? sanitize_text_field( wp_unslash( $_SERVER['CONTENT_TYPE'] ) )         : '';
         $user_agent   = isset( $_SERVER['HTTP_USER_AGENT'] )      ? sanitize_text_field( wp_unslash( $_SERVER['HTTP_USER_AGENT'] ) )      : '';
 
-        if ( empty( $referer ) || ( $home_host !== '' && strpos( $referer, $home_host ) === false ) ) {
+        // Referer 判定はホスト単位で比較し、www の有無を正規化する（v1.0.14改善）。
+        //   旧実装は strpos( $referer, $home_host ) の部分一致だったため、
+        //   home_url() が www 付き・実アクセスが www 無し（またはその逆）の環境で
+        //   正規ユーザーに加点してしまっていた。あわせて
+        //   https://evil.example/?ref=home_host のような文字列一致の抜けも塞ぐ。
+        //   URLとして解釈できない Referer は従来どおり部分一致でフォールバック判定。
+        if ( empty( $referer ) ) {
             $header_score++;
+        } elseif ( $home_host !== '' ) {
+            $referer_host = (string) wp_parse_url( $referer, PHP_URL_HOST );
+            if ( $referer_host !== '' ) {
+                $normalize = static function ( $host ) {
+                    return preg_replace( '/^www\./i', '', strtolower( $host ) );
+                };
+                if ( $normalize( $referer_host ) !== $normalize( $home_host ) ) {
+                    $header_score++;
+                }
+            } elseif ( strpos( $referer, $home_host ) === false ) {
+                $header_score++;
+            }
         }
         if ( empty( $accept_lang ) )                                  $header_score++;
         if ( stripos( $content_type, 'application/json' ) !== false ) $header_score += 2;
@@ -398,6 +416,7 @@ function mute_check_direct_post() {
         // UAブラックリスト判定（worker.js の UA_BLACKLIST_PATTERNS と必ず同期すること）
         $ua_blacklist = array(
             '/auto-former/i',
+            // HTTPライブラリ直叩きBot（タイプ2）
             '/python-requests/i',
             '/python-urllib/i',
             '/^python\//i',
@@ -412,12 +431,50 @@ function mute_check_direct_post() {
             '/^axios\//i',
             '/^node-fetch\//i',
             '/^okhttp\//i',
+            // ヘッドレスブラウザ/自動化フレームワーク（タイプ3）
+            // headless[-]?chrome: "HeadlessChrome" と "headless-chrome" の両表記に対応
+            '/headless[-]?chrome/i',
+            '/phantomjs/i',
+            '/^selenium/i',
+            '/puppeteer/i',
+            '/playwright/i',
+            '/nightmare/i',
+            '/electron\/\d+/i',
         );
         foreach ( $ua_blacklist as $pattern ) {
             if ( preg_match( $pattern, $user_agent ) ) {
                 $header_score += 2;
                 break;
             }
+        }
+
+        // ── Origin / Sec-Fetch ヘッダー検査（v1.0.14追加）──
+        $origin         = isset( $_SERVER['HTTP_ORIGIN'] )         ? sanitize_text_field( wp_unslash( $_SERVER['HTTP_ORIGIN'] ) )         : '';
+        $sec_fetch_mode = isset( $_SERVER['HTTP_SEC_FETCH_MODE'] ) ? sanitize_text_field( wp_unslash( $_SERVER['HTTP_SEC_FETCH_MODE'] ) ) : '';
+        $sec_fetch_site = isset( $_SERVER['HTTP_SEC_FETCH_SITE'] ) ? sanitize_text_field( wp_unslash( $_SERVER['HTTP_SEC_FETCH_SITE'] ) ) : '';
+
+        // Origin: RFC 6454 に基づき、全ブラウザが POST 時に必ず送信する（IE11含む）。
+        // ブラウザ側の対応バージョン差が存在しないため、単独で最も信頼できる指標。
+        // 未送信 = ブラウザ以外からの直接POST とほぼ断定できる → 配点 +2。
+        if ( empty( $origin ) ) $header_score += 2;
+
+        // Sec-Fetch: 送信するブラウザは Mode/Site の両方を送り、非対応ブラウザは
+        // 両方とも送らない。よって2ヘッダーは独立した証拠ではなく、
+        // 各+1 とすると同一事実の二重計上になる（合算して +1 とする）。
+        //
+        // 【重要】fetch API 対応と Sec-Fetch 対応は時期が異なる。
+        //   fetch:     Safari 10.1(2017) / Firefox 39(2015) 〜
+        //   Sec-Fetch: Safari 16.4(2023) / Firefox 90(2021) / Chrome 76 / Edge 79 〜
+        // Safari 10.1〜16.3 や Firefox 39〜89 は、CF7 の fetch 送信で REST API パスに
+        // 正常到達しつつ Sec-Fetch を送らない（iOS15止まりの端末・アプリ内WebView等）。
+        // client.js が動かず mute_token 欠落のまま来た正規ユーザーを誤爆させないため、
+        // Sec-Fetch 欠落だけでは閾値(3点)に到達させない配点にしている。
+        if ( empty( $sec_fetch_mode ) && empty( $sec_fetch_site ) ) $header_score++;
+
+        // 緊急避難用フック。ヘッドレス構成や外部システムからの CF7 REST 直POST 等、
+        // ブラウザ以外の正規送信がある環境ではこのスコアリングを無効化できる。
+        if ( true === apply_filters( 'mute_skip_header_score', false ) ) {
+            $header_score = 0;
         }
 
         // スコア3点以上＝明白なBot → 1通目から遮断（403ではなく200でBotを混乱させる）。
