@@ -4,7 +4,7 @@ Tags: contact form spam, spam blocker, anti-spam, contact form, spam protection
 Requires at least: 5.5
 Tested up to:      7.1
 Requires PHP:      7.4
-Stable tag:        1.0.14
+Stable tag:        1.0.15
 License:           GPL-2.0-or-later
 License URI:       https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -155,6 +155,9 @@ Note: Some plugins (e.g., Elementor) can load forms dynamically in popups or via
 3. Start your 14-day free trial from the WordPress admin — no settings to configure
 
 == Changelog ==
+
+= 1.0.15 =
+* Spam blocking now follows the account status: it stays active during the free trial and on paid plans, and stops when the trial ends without an upgrade.
 
 = 1.0.14 =
 * Enhanced spam detection accuracy.

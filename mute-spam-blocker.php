@@ -1,9 +1,9 @@
 <?php
 /**
- * Plugin Name: MUTE – Contact Form Spam Blocker
+ * Plugin Name: MUTE – Contact Form Spam Blocker Without CAPTCHA
  * Plugin URI:  https://mute-it.com/en/
  * Description: Automatically blocks spam from contact forms. No CAPTCHA. No friction. Just one script.
- * Version:     1.0.14
+ * Version:     1.0.15
  * Author:      Ryu-Raku Inc.
  * Author URI:  https://www.ryu-raku.co.jp/
  * License:     GPL-2.0-or-later
@@ -14,11 +14,15 @@
 
 if ( ! defined( 'ABSPATH' ) ) { exit; }
 
-define( 'MUTE_VERSION',    '1.0.14' );
+define( 'MUTE_VERSION',    '1.0.15' );
 define( 'MUTE_API_BASE',   'https://api.mute-it.com' );
 define( 'MUTE_VERIFY_URL', MUTE_API_BASE . '/verify' );
 define( 'MUTE_SCRIPT_URL', MUTE_API_BASE . '/client.js' );
 define( 'MUTE_STATUS_URL', MUTE_API_BASE . '/wp/status' );
+// 契約ステータスのキャッシュ（毎POSTでAPIを叩かないため）
+define( 'MUTE_STATUS_TRANSIENT', 'mute_blocking_enabled' );
+define( 'MUTE_STATUS_CACHE_TTL', 3600 );  // 正常取得時: 1時間
+define( 'MUTE_STATUS_ERROR_TTL', 300 );   // API障害時: 5分（早期リトライ）
 function mute_base_url() {
     return ( strpos( get_locale(), 'ja' ) !== false )
         ? 'https://mute-it.com/'
@@ -44,9 +48,9 @@ function mute_enqueue_script() {
     );
 }
 
-function mute_get_status() {
+function mute_get_status( $timeout = 10 ) {
     $response = wp_remote_get( MUTE_STATUS_URL, array(
-        'timeout' => 10,
+        'timeout' => $timeout,
         'headers' => array( 'Origin' => get_site_url() ),
     ) );
     if ( is_wp_error( $response ) || wp_remote_retrieve_response_code( $response ) !== 200 ) {
@@ -55,6 +59,35 @@ function mute_get_status() {
     $body = json_decode( wp_remote_retrieve_body( $response ), true );
     if ( empty( $body ) || ! isset( $body['status'] ) ) { return array( 'status' => 'error' ); }
     return $body;
+}
+
+// ── 契約ステータスによる遮断ゲート ──────────────────────────────────────────
+//   スパム遮断（exit）は trial / active のときだけ行う。トライアル終了（stopped /
+//   expired）・解約・未登録のサイトでは一切遮断せず、フォーム送信を素通しさせる。
+//   ※スパムIPの通報（/report-spam-ip）はステータスに関わらず継続する。収集は止めない。
+function mute_is_blocking_enabled() {
+    $cached = get_transient( MUTE_STATUS_TRANSIENT );
+    if ( false !== $cached ) {
+        return '1' === $cached;
+    }
+
+    // フロント側のPOST処理から呼ばれるため、管理画面より短いタイムアウトを使う。
+    // この関数は「これから遮断しようとしている（＝Bot確定の）リクエスト」でのみ
+    // 評価されるので、正規ユーザーの送信が待たされることはない。
+    $data   = mute_get_status( 3 );
+    $status = isset( $data['status'] ) ? $data['status'] : 'error';
+
+    // API障害時は fail-open（遮断しない）。サイトを壊さないため。
+    // ただし障害が長引いたときに有料ユーザーが無防備になる時間を短くするため、
+    // 'error' のキャッシュだけは短命にしてリトライを早める。
+    if ( 'error' === $status ) {
+        set_transient( MUTE_STATUS_TRANSIENT, '0', MUTE_STATUS_ERROR_TTL );
+        return false;
+    }
+
+    $enabled = ( 'trial' === $status || 'active' === $status );
+    set_transient( MUTE_STATUS_TRANSIENT, $enabled ? '1' : '0', MUTE_STATUS_CACHE_TTL );
+    return $enabled;
 }
 
 add_action( 'admin_menu', 'mute_add_admin_menu' );
@@ -79,6 +112,9 @@ function mute_admin_enqueue( $hook ) {
 }
 
 function mute_admin_page() {
+    // 有料申込・解約の直後に管理画面を開いたとき、最大1時間待たずに
+    // 遮断の有効/無効が切り替わるようキャッシュを捨ててから取得する。
+    delete_transient( MUTE_STATUS_TRANSIENT );
     $data      = mute_get_status();
     $status    = isset( $data['status'] )         ? $data['status']               : 'error';
     $domain    = isset( $data['domain'] )         ? $data['domain']               : get_site_url();
@@ -279,6 +315,7 @@ function mute_admin_page() {
 
 register_uninstall_hook( __FILE__, 'mute_uninstall' );
 function mute_uninstall() {
+    delete_transient( MUTE_STATUS_TRANSIENT );
     // 将来wp_optionsに保存するデータがあればここで削除
 }
 
@@ -479,7 +516,14 @@ function mute_check_direct_post() {
 
         // スコア3点以上＝明白なBot → 1通目から遮断（403ではなく200でBotを混乱させる）。
         // 3点未満は exit せず、上のIP通報のみ行って CF7 の通常処理に進む（fail-open維持）。
-        if ( $header_score >= 3 ) {
+        //
+        // 【重要】遮断は契約中（trial / active）のサイトでのみ行う。
+        //   トライアル終了後・解約後・未登録のサイトでは exit せず素通しさせる。
+        //   スコア判定と上のIP通報はステータスに関わらず実行するため、
+        //   無課金サイトからのスパムIP収集は従来どおり継続する。
+        //   mute_is_blocking_enabled() をこの位置（スコア3点以上＝Bot確定後）で
+        //   呼ぶことで、正規ユーザーの送信にAPI往復のレイテンシを乗せない。
+        if ( $header_score >= 3 && mute_is_blocking_enabled() ) {
             status_header( 200 );
             exit;
         }
@@ -540,8 +584,13 @@ function mute_check_direct_post() {
         }
 
         // Botとして処理：何もせず終了（エラー表示なし）
-        status_header( 200 ); // 403ではなく200を返してBotを混乱させる
-        exit;
+        // ただし遮断は契約中（trial / active）のサイトのみ。停止中サイトでは
+        // ページキャッシュに残った失効トークンで人間の正規送信を消してしまうため、
+        // 必ずゲートを通す（IP通報は上で済ませてあるので収集は継続される）。
+        if ( mute_is_blocking_enabled() ) {
+            status_header( 200 ); // 403ではなく200を返してBotを混乱させる
+            exit;
+        }
     }
     // phpcs:enable WordPress.Security.NonceVerification.Missing, WordPress.Security.NonceVerification.Recommended
 }
