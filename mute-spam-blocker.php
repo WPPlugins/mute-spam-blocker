@@ -3,7 +3,7 @@
  * Plugin Name: MUTE – Contact Form Spam Blocker Without CAPTCHA
  * Plugin URI:  https://mute-it.com/en/
  * Description: Automatically blocks spam from contact forms. No CAPTCHA. No friction. Just one script.
- * Version:     1.0.15
+ * Version:     1.0.16
  * Author:      Ryu-Raku Inc.
  * Author URI:  https://www.ryu-raku.co.jp/
  * License:     GPL-2.0-or-later
@@ -14,7 +14,7 @@
 
 if ( ! defined( 'ABSPATH' ) ) { exit; }
 
-define( 'MUTE_VERSION',    '1.0.15' );
+define( 'MUTE_VERSION',    '1.0.16' );
 define( 'MUTE_API_BASE',   'https://api.mute-it.com' );
 define( 'MUTE_VERIFY_URL', MUTE_API_BASE . '/verify' );
 define( 'MUTE_SCRIPT_URL', MUTE_API_BASE . '/client.js' );
@@ -90,6 +90,44 @@ function mute_is_blocking_enabled() {
     return $enabled;
 }
 
+// ── ステータス文字列のキャッシュ（表示用）──────────────────────────────────
+// mute_is_blocking_enabled() の transient は真偽値しか持たず「未登録かどうか」を
+// 判別できないため、表示用に status 文字列を別途キャッシュする。
+define( 'MUTE_STATUS_STR_TRANSIENT', 'mute_status_str' );
+function mute_get_status_string() {
+    $cached = get_transient( MUTE_STATUS_STR_TRANSIENT );
+    if ( false !== $cached ) { return $cached; }
+    $data   = mute_get_status( 5 );
+    $status = isset( $data['status'] ) ? $data['status'] : 'error';
+    set_transient( MUTE_STATUS_STR_TRANSIENT, $status,
+        ( 'error' === $status ) ? MUTE_STATUS_ERROR_TTL : MUTE_STATUS_CACHE_TTL );
+    return $status;
+}
+
+// ── プラグイン一覧：未登録のときだけ、行の直下に警告を出す ────────────────────
+// 有効化直後にWordPressが必ずこの画面へ戻すため、認証を促す最初の接点になる。
+// ※全管理画面に出す admin_notices は使わない。WordPress.org のガイドラインと
+//   ユーザー体験の観点から、通知はこの画面に限定する。
+add_action( 'after_plugin_row_' . plugin_basename( __FILE__ ), 'mute_plugin_row_notice', 10, 3 );
+function mute_plugin_row_notice( $plugin_file, $plugin_data, $status ) {
+    if ( ! current_user_can( 'manage_options' ) ) { return; }
+    if ( 'unregistered' !== mute_get_status_string() ) { return; }
+    $signup = mute_base_url() . 'signup/?from=wp&domain=' . rawurlencode( get_site_url() );
+    ?>
+    <tr class="plugin-update-tr active">
+      <td colspan="4" class="plugin-update colspanchange">
+        <div class="update-message notice inline notice-error notice-alt">
+          <p>
+            <strong><?php esc_html_e( 'Domain authentication is not complete — spam is not being blocked.', 'mute-spam-blocker' ); ?></strong><br>
+            <?php esc_html_e( 'The plugin is active, but MUTE works on a per-domain basis. Until this domain is authenticated, sales emails and spam keep coming through exactly as before.', 'mute-spam-blocker' ); ?>
+            <a href="<?php echo esc_url( $signup ); ?>" target="_blank" rel="noopener"><strong><?php esc_html_e( 'Register and authenticate this domain', 'mute-spam-blocker' ); ?></strong></a>
+          </p>
+        </div>
+      </td>
+    </tr>
+    <?php
+}
+
 add_action( 'admin_menu', 'mute_add_admin_menu' );
 function mute_add_admin_menu() {
     add_menu_page( 'MUTE Spam Blocker', 'MUTE', 'manage_options', 'mute-spam-blocker', 'mute_admin_page',
@@ -133,9 +171,14 @@ function mute_admin_page() {
 
         <?php if ( $status === 'unregistered' ) : ?>
         <div class="mute-card mute-card--warn" id="mute-unregistered-block">
-            <p class="mute-notice-title"><?php esc_html_e( '⚠️ Not registered yet', 'mute-spam-blocker' ); ?></p>
-            <p class="mute-notice-text"><?php esc_html_e( 'To use MUTE, please sign up for a free trial at mute-it.com. After signing up, this page will automatically activate — no reload needed.', 'mute-spam-blocker' ); ?></p>
-            <a href="<?php echo esc_url( mute_base_url() . 'signup/?from=wp&domain=' . rawurlencode( get_site_url() ) ); ?>" target="_blank" rel="noopener" class="mute-btn mute-btn--primary"><?php esc_html_e( 'Start Free Trial', 'mute-spam-blocker' ); ?></a>
+            <p class="mute-notice-title"><?php esc_html_e( '⛔ Not registered — spam is not being blocked', 'mute-spam-blocker' ); ?></p>
+            <p class="mute-notice-text"><?php esc_html_e( 'MUTE works on a per-domain basis. Sign up for a free trial at mute-it.com and authenticate this domain.', 'mute-spam-blocker' ); ?></p>
+            <p class="mute-notice-text"><?php esc_html_e( 'Until authentication completes and the domain matches, no spam is blocked — even with the plugin active.', 'mute-spam-blocker' ); ?></p>
+            <div class="mute-row">
+                <span class="mute-label"><?php esc_html_e( 'Domain to authenticate', 'mute-spam-blocker' ); ?></span>
+                <span class="mute-value"><?php echo esc_html( $domain ); ?></span>
+            </div>
+            <a href="<?php echo esc_url( mute_base_url() . 'signup/?from=wp&domain=' . rawurlencode( get_site_url() ) ); ?>" target="_blank" rel="noopener" class="mute-btn mute-btn--primary"><?php esc_html_e( 'Register and authenticate your domain', 'mute-spam-blocker' ); ?></a>
             <div class="mute-multisite-note">
                 <strong><?php esc_html_e( 'WordPress Multisite users:', 'mute-spam-blocker' ); ?></strong>
                 <?php esc_html_e( 'If your sites use different domains, each domain requires a separate MUTE account.', 'mute-spam-blocker' ); ?>
@@ -147,7 +190,7 @@ function mute_admin_page() {
         <div class="mute-grid">
             <div class="mute-card">
                 <div class="mute-row">
-                    <span class="mute-label"><?php esc_html_e( 'Registered Domain', 'mute-spam-blocker' ); ?></span>
+                    <span class="mute-label"><?php esc_html_e( 'Authenticated Domain', 'mute-spam-blocker' ); ?></span>
                     <span class="mute-value"><?php echo esc_html( $domain ); ?></span>
                 </div>
                 <div class="mute-row">
@@ -184,7 +227,7 @@ function mute_admin_page() {
         </div>
         <div class="mute-card">
             <div class="mute-row">
-                <span class="mute-label"><?php esc_html_e( 'Registered Domain', 'mute-spam-blocker' ); ?></span>
+                <span class="mute-label"><?php esc_html_e( 'Authenticated Domain', 'mute-spam-blocker' ); ?></span>
                 <span class="mute-value"><?php echo esc_html( $domain ); ?></span>
             </div>
             <div class="mute-row">
@@ -210,7 +253,7 @@ function mute_admin_page() {
         </div>
         <div class="mute-card">
             <div class="mute-row">
-                <span class="mute-label"><?php esc_html_e( 'Registered Domain', 'mute-spam-blocker' ); ?></span>
+                <span class="mute-label"><?php esc_html_e( 'Authenticated Domain', 'mute-spam-blocker' ); ?></span>
                 <span class="mute-value"><?php echo esc_html( $domain ); ?></span>
             </div>
             <div class="mute-row">
@@ -240,7 +283,7 @@ function mute_admin_page() {
         </div>
         <div class="mute-card">
             <div class="mute-row">
-                <span class="mute-label"><?php esc_html_e( 'Registered Domain', 'mute-spam-blocker' ); ?></span>
+                <span class="mute-label"><?php esc_html_e( 'Authenticated Domain', 'mute-spam-blocker' ); ?></span>
                 <span class="mute-value"><?php echo esc_html( $domain ); ?></span>
             </div>
             <div class="mute-row">
@@ -266,7 +309,7 @@ function mute_admin_page() {
         <div class="mute-grid">
             <div class="mute-card">
                 <div class="mute-row">
-                    <span class="mute-label"><?php esc_html_e( 'Registered Domain', 'mute-spam-blocker' ); ?></span>
+                    <span class="mute-label"><?php esc_html_e( 'Authenticated Domain', 'mute-spam-blocker' ); ?></span>
                     <span class="mute-value"><?php echo esc_html( $domain ); ?></span>
                 </div>
                 <div class="mute-row">

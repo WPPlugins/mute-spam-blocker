@@ -15,19 +15,6 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=1; plural=0;\n"
 
-msgid "⚠️ Not registered yet"
-msgstr "⚠️ まだ登録されていません"
-
-msgid ""
-"To use MUTE, please sign up for a free trial at mute-it.com. After signing "
-"up, this page will automatically activate — no reload needed."
-msgstr ""
-"MUTEをご利用いただくには、mute-"
-"it.comで無料トライアルに登録してください。登録後、このページが自動的に切り替わります。そのまましばらくお待ちください。"
-
-msgid "Start Free Trial"
-msgstr "無料トライアルに登録する"
-
 msgid "WordPress Multisite users:"
 msgstr "WordPressマルチサイトをご利用の場合："
 
@@ -35,9 +22,6 @@ msgid ""
 "If your sites use different domains, each domain requires a separate MUTE "
 "account."
 msgstr "サイトごとにドメインが異なる場合は、それぞれ個別にアカウントの登録が必要です。"
-
-msgid "Registered Domain"
-msgstr "登録ドメイン"
 
 msgid "Status"
 msgstr "現在のステータス"
@@ -125,3 +109,30 @@ msgstr ""
 
 msgid "Subscribe Again"
 msgstr "有料プランに申し込む"
+
+msgid "⛔ Not registered — spam is not being blocked"
+msgstr "⛔ 未登録：スパムはブロックされていません"
+
+msgid "MUTE works on a per-domain basis. Sign up for a free trial at mute-it.com and authenticate this domain."
+msgstr "MUTEはドメイン単位で動作します。mute-it.com で無料トライアルに登録し、このドメインを認証してください。"
+
+msgid "Until authentication completes and the domain matches, no spam is blocked — even with the plugin active."
+msgstr "認証が完了してドメインが一致するまで、プラグインを有効にしていても営業メールやスパムは1件もブロックされません。"
+
+msgid "Domain to authenticate"
+msgstr "認証するドメイン"
+
+msgid "Register and authenticate your domain"
+msgstr "登録してドメインを認証する"
+
+msgid "Authenticated Domain"
+msgstr "認証済みドメイン"
+
+msgid "Domain authentication is not complete — spam is not being blocked."
+msgstr "ドメイン認証が未完了です。スパムはブロックされていません。"
+
+msgid "The plugin is active, but MUTE works on a per-domain basis. Until this domain is authenticated, sales emails and spam keep coming through exactly as before."
+msgstr "プラグインは有効ですが、MUTEはドメイン単位で動作します。このドメインを認証するまで、営業メールやスパムはこれまで通り届きます。"
+
+msgid "Register and authenticate this domain"
+msgstr "このドメインを登録・認証する"
