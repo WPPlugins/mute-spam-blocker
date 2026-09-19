@@ -38,31 +38,11 @@ msgstr "※ %sではグラフで確認できます。"
 msgid "Dashboard"
 msgstr "ダッシュボード"
 
-msgid "Free Trial Remaining"
-msgstr "無料トライアル残り"
-
-msgid "⚠️ Free Trial Remaining"
-msgstr "⚠️ 無料トライアル残り"
-
-msgid "days"
-msgstr "日"
-
-msgid "Upgrade to Paid Plan"
-msgstr "有料プランに申し込む"
-
 msgid "Open Dashboard"
 msgstr "ダッシュボードを開く"
 
-msgid "⚠️ Free Trial Expired"
-msgstr "⚠️ 無料トライアルの期限が切れました"
-
-msgid ""
-"Spam blocking is currently paused. Please upgrade to a paid plan to continue"
-" protection."
-msgstr "現在、ブロック機能が停止しています。引き続きご利用いただくには有料プランへの登録が必要です。"
-
 msgid "※ To cancel or change your plan, visit your %s."
-msgstr "※解約・プラン変更は%sから行えます。"
+msgstr "※解約（有料プランをやめる）・退会（ご利用そのものをやめる）は%sから行えます。"
 
 msgid "MUTE Dashboard"
 msgstr "MUTEダッシュボード"
@@ -81,40 +61,11 @@ msgid ""
 "duplicate insertion."
 msgstr "このプラグインを有効化した場合は、以前に手動で設置した専用コード（<script>タグ）を必ず削除してください。二重挿入になります。"
 
-msgid "⚠️ Free trial has ended"
-msgstr "⚠️ 無料トライアルが終了しました"
-
-msgid ""
-"Spam blocking is currently stopped. To continue protection, please "
-"subscribe. Your registered email and domain will be carried over "
-"automatically."
-msgstr ""
-"現在、ブロック機能は停止しています。引き続きご利用いただく場合は、正式にお申し込みください。登録済みのメールアドレス・ドメインは自動で引き継がれます。"
-
-msgid "Subscribe Now"
-msgstr "有料プランに申し込む"
-
 msgid "⛔ Spam blocking is stopped"
 msgstr "⛔ ブロック機能は停止しています"
 
-msgid "⚠️ Subscription has ended"
-msgstr "⚠️ 有料プランが終了しました"
-
-msgid ""
-"Your MUTE subscription has been cancelled and spam blocking is currently "
-"stopped. To resume protection, please subscribe again. Your registered email"
-" and domain will be carried over automatically."
-msgstr ""
-"MUTEのサブスクリプションがキャンセルされ、現在ブロック機能は停止しています。引き続きご利用いただく場合は、再度お申し込みください。登録済みのメールアドレス・ドメインは自動で引き継がれます。"
-
-msgid "Subscribe Again"
-msgstr "有料プランに申し込む"
-
 msgid "⛔ Not registered — spam is not being blocked"
 msgstr "⛔ 未登録：スパムはブロックされていません"
-
-msgid "MUTE works on a per-domain basis. Sign up for a free trial at mute-it.com and authenticate this domain."
-msgstr "MUTEはドメイン単位で動作します。mute-it.com で無料トライアルに登録し、このドメインを認証してください。"
 
 msgid "Until authentication completes and the domain matches, no spam is blocked — even with the plugin active."
 msgstr "認証が完了してドメインが一致するまで、プラグインを有効にしていても営業メールやスパムは1件もブロックされません。"
@@ -136,3 +87,30 @@ msgstr "プラグインは有効ですが、MUTEはドメイン単位で動作�
 
 msgid "Register and authenticate this domain"
 msgstr "このドメインを登録・認証する"
+
+msgid "Blocked this month"
+msgstr "今月のブロック数"
+
+msgid "Free plan — blocks used this month"
+msgstr "無料プラン ― 今月のブロック数"
+
+msgid "MUTE works on a per-domain basis. Register for free at mute-it.com and authenticate this domain."
+msgstr "MUTEはドメイン単位で動作します。mute-it.com で無料登録し、このドメインを認証してください。"
+
+msgid "Register again"
+msgstr "あらためて登録する"
+
+msgid "This MUTE account has been closed and spam blocking is stopped. To use MUTE again, please register this domain once more."
+msgstr "このMUTEアカウントは退会済み（ご利用そのものを終了した状態）で、スパムのブロックは停止しています。再度ご利用になる場合は、このドメインをあらためてご登録ください。"
+
+msgid "Upgrade for unlimited blocking"
+msgstr "有料プランで件数無制限にする"
+
+msgid "You have used all %d free blocks this month. Spam is reaching your inbox right now. The count resets on the 1st of next month."
+msgstr "今月の無料枠 %d 件をすべて使い切りました。いまスパムがそのまま届いています。カウントは翌月1日にリセットされます。"
+
+msgid "⚠️ Monthly free limit reached — blocking has stopped"
+msgstr "⚠️ 今月の無料枠を使い切りました ― ブロックが停止しています"
+
+msgid "⚠️ This account has been closed"
+msgstr "⚠️ このアカウントは退会済みです"

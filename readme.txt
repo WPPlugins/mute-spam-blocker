@@ -4,7 +4,7 @@ Tags: contact form spam, spam blocker, anti-spam, contact form, spam protection
 Requires at least: 5.5
 Tested up to:      7.1
 Requires PHP:      7.4
-Stable tag:        1.0.16
+Stable tag:        1.0.17
 License:           GPL-2.0-or-later
 License URI:       https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -70,15 +70,24 @@ Your contact form does what it was always meant to do: connect you directly with
 * **Works with popular form plugins** — Contact Form 7, WPForms, Gravity Forms, Elementor Forms, Ninja Forms, Jetpack Forms, and more
 * **One-line installation** — activate the plugin and it works. No settings to configure
 * **Live stats in your WordPress dashboard** — see how many spam submissions have been blocked
-* **14-day free trial** — no credit card required to get started
+* **Free for up to 100 blocks a month** — no time limit, no credit card required
 
 = Requirements =
 
-A free MUTE account is required. Sign up at [mute-it.com](https://mute-it.com/en/?utm_source=wporg&utm_medium=readme&utm_campaign=requirements) — no credit card required for the 14-day free trial.
+A free MUTE account is required. Sign up at [mute-it.com](https://mute-it.com/en/?utm_source=wporg&utm_medium=readme&utm_campaign=requirements) — no credit card required. The free plan covers up to 100 blocks per month.
 
 = External Services =
 
-This plugin connects to an external service operated by Ryu-Raku Inc. to provide spam detection and account management features. Your site communicates with this service to enable spam blocking and to display your account status in the WordPress admin panel. No personal visitor data is collected or transmitted.
+This plugin connects to an external service operated by Ryu-Raku Inc. to provide spam detection and account management features. It is required for the plugin to function.
+
+What is sent, when, and why:
+
+* **Your site's domain** — sent on every admin page load (cached for up to 1 hour) to https://api.mute-it.com/wp/status, to retrieve your plan status and monthly block count for display in the WordPress admin panel.
+* **A loader script** — https://api.mute-it.com/client.js is loaded on your public pages so that bot detection can run in the visitor's browser.
+* **A verification token** — when a form is submitted, a one-time token is sent to https://api.mute-it.com/verify to confirm the submission came from a page protected by MUTE.
+* **The IP address of a blocked submission** — when a submission is identified as bot-generated, the sender's IP address and your site's domain are sent to https://api.mute-it.com/report-spam-ip. This is used to protect other sites from the same bot. The IP address is retained for 90 days and then deleted automatically.
+
+We do not collect or transmit the contents of your form submissions, the names, email addresses, or messages of the people who contact you, or any other visitor data beyond what is listed above.
 
 * Service URL: https://mute-it.com/en/
 * Terms of Service: https://mute-it.com/en/legal/terms/
@@ -90,8 +99,8 @@ This plugin connects to an external service operated by Ryu-Raku Inc. to provide
 2. Search for **MUTE**.
 3. Click **Install Now**, then click **Activate**.
 4. Open the **MUTE** menu in your WordPress admin panel.
-5. Click **"Start Free Trial"**.
-6. Enter your name, company name, and email address, then click **"Start My 14-Day Free Trial"**.
+5. Click **"Register and authenticate your domain"**.
+6. Enter your name, company name, domain and email address, then submit. Your free plan starts right away — up to 100 blocks per month.
 7. Once registered, the spam blocker starts automatically — no additional setup needed.
 
 **Note:** If you previously added the MUTE script tag manually, please remove it after activating this plugin to avoid duplicate insertion.
@@ -104,7 +113,7 @@ Yes — that's exactly the problem MUTE is designed to solve. Once installed and
 
 = Do I need an account? =
 
-Yes. A free MUTE account is required. Sign up at [mute-it.com](https://mute-it.com/en/?utm_source=wporg&utm_medium=readme&utm_campaign=faq) — no credit card needed for the 14-day free trial.
+Yes. A free MUTE account is required. Sign up at [mute-it.com](https://mute-it.com/en/?utm_source=wporg&utm_medium=readme&utm_campaign=faq) — no credit card needed. The free plan covers up to 100 blocks per month.
 
 = Will it affect real visitors or hurt my conversion rate? =
 
@@ -122,13 +131,13 @@ No. Once you've activated the plugin and connected your MUTE account, it works a
 
 Each site (domain) requires its own MUTE account. If you run multiple sites under different domains, please register a separate account for each.
 
-= What happens after the free trial ends? =
+= What happens when I reach the free monthly limit? =
 
-The spam blocker will stop working. Your WordPress admin panel will display a prompt to upgrade to a paid plan. Your contact forms will continue to work normally — they just won't be protected from spam.
+The free plan covers up to 100 blocks per calendar month. Once you pass that, blocking pauses for the rest of the month and your WordPress admin panel shows a prompt to upgrade. The count resets on the 1st of each month and blocking restarts automatically. Your contact forms keep working either way.
 
 = Can I cancel anytime? =
 
-Yes. You can cancel your subscription at any time from the MUTE dashboard at [mute-it.com](https://mute-it.com/en/dashboard/?utm_source=wporg&utm_medium=readme&utm_campaign=faq).
+Yes. From the MUTE dashboard you can either cancel your subscription (billing stops, you stay on the free plan) or close your account entirely at [mute-it.com](https://mute-it.com/en/dashboard/?utm_source=wporg&utm_medium=readme&utm_campaign=faq).
 
 = I'm getting spam even with reCAPTCHA enabled. Will MUTE help? =
 
@@ -144,17 +153,22 @@ If those messages are sent by bots — and most of them are — MUTE will block 
 
 = Are there cases where MUTE won't work? =
 
-MUTE protects forms rendered directly on your page. It does not support forms embedded via iframe (e.g., JotForm, Typeform, Cognito Forms). If you use dynamic forms loaded by SPA frameworks (React, Vue, Next.js) or forms replaced by A/B testing tools, MUTE may not function correctly. Please verify compatibility during your free trial before subscribing.
+MUTE protects forms rendered directly on your page. It does not support forms embedded via iframe (e.g., JotForm, Typeform, Cognito Forms). If you use dynamic forms loaded by SPA frameworks (React, Vue, Next.js) or forms replaced by A/B testing tools, MUTE may not function correctly. Please verify compatibility on the free plan before subscribing.
 
-Note: Some plugins (e.g., Elementor) can load forms dynamically in popups or via Ajax. These configurations should be verified during your free trial.
+Note: Some plugins (e.g., Elementor) can load forms dynamically in popups or via Ajax. These configurations should be verified on the free plan.
 
 == Screenshots ==
 
 1. See how much spam was blocked — right inside your WordPress admin, no extra tools needed
-2. Your MUTE account dashboard — trial status, registered domain, and monthly spam reports
-3. Start your 14-day free trial from the WordPress admin — no settings to configure
+2. Your MUTE account dashboard — plan status, registered domain, and monthly spam reports
+3. Register from the WordPress admin and start on the free plan — no settings to configure
 
 == Changelog ==
+
+= 1.0.17 =
+* New free plan: up to 100 blocks per calendar month, with no time limit. The 14-day trial has been replaced by this plan.
+* The admin screen now shows how many blocks you have used this month and when the count resets.
+* Blocking pauses when the monthly free limit is reached and restarts automatically on the 1st.
 
 = 1.0.16 =
 * Minor fixes.
@@ -208,6 +222,9 @@ Note: Some plugins (e.g., Elementor) can load forms dynamically in popups or via
 * Initial release.
 
 == Upgrade Notice ==
+
+= 1.0.17 =
+The 14-day trial is replaced by a free plan: 100 blocks per month, no time limit. Update recommended.
 
 = 1.0.14 =
 Improved spam detection accuracy. Update recommended.
