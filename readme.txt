@@ -4,7 +4,7 @@ Tags: contact form spam, spam blocker, anti-spam, contact form, spam protection
 Requires at least: 5.5
 Tested up to:      7.1
 Requires PHP:      7.4
-Stable tag:        1.0.17
+Stable tag:        1.0.18
 License:           GPL-2.0-or-later
 License URI:       https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -70,11 +70,13 @@ Your contact form does what it was always meant to do: connect you directly with
 * **Works with popular form plugins** — Contact Form 7, WPForms, Gravity Forms, Elementor Forms, Ninja Forms, Jetpack Forms, and more
 * **One-line installation** — activate the plugin and it works. No settings to configure
 * **Live stats in your WordPress dashboard** — see how many spam submissions have been blocked
-* **Free for up to 100 blocks a month** — no time limit, no credit card required
+* **Free for up to 100 blocks a month** — free forever, no credit card required
+* **Past 100, blocking pauses for the rest of the month** — you are never charged automatically; the count resets on the 1st
+* **$3.00/month (excl. tax) removes the limit** — unlimited blocking, nothing to maintain
 
 = Requirements =
 
-A free MUTE account is required. Sign up at [mute-it.com](https://mute-it.com/en/?utm_source=wporg&utm_medium=readme&utm_campaign=requirements) — no credit card required. The free plan covers up to 100 blocks per month.
+A free MUTE account is required. Sign up at [mute-it.com](https://mute-it.com/en/?utm_source=wporg&utm_medium=readme&utm_campaign=requirements) — no credit card required. The free plan covers up to 100 blocks per month; past that, blocking pauses until the 1st of the next month. A $3.00/month plan removes the limit.
 
 = External Services =
 
@@ -165,6 +167,11 @@ Note: Some plugins (e.g., Elementor) can load forms dynamically in popups or via
 
 == Changelog ==
 
+= 1.0.18 =
+* Clearer wording about the free plan: 100 blocks a month, free forever, no credit card required.
+* The admin screen now states what happens at the limit — blocking pauses for the rest of the month and you are never charged automatically.
+* The registration button now reads "Register and start for free".
+
 = 1.0.17 =
 * New free plan: up to 100 blocks per calendar month, with no time limit. The 14-day trial has been replaced by this plan.
 * The admin screen now shows how many blocks you have used this month and when the count resets.
@@ -222,6 +229,9 @@ Note: Some plugins (e.g., Elementor) can load forms dynamically in popups or via
 * Initial release.
 
 == Upgrade Notice ==
+
+= 1.0.18 =
+Clearer wording for the free plan on the admin screen. Optional update.
 
 = 1.0.17 =
 The 14-day trial is replaced by a free plan: 100 blocks per month, no time limit. Update recommended.

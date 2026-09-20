@@ -73,8 +73,11 @@ msgstr "認証が完了してドメインが一致するまで、プラグイン
 msgid "Domain to authenticate"
 msgstr "認証するドメイン"
 
-msgid "Register and authenticate your domain"
-msgstr "登録してドメインを認証する"
+msgid "Register and start for free"
+msgstr "登録して無料ではじめる"
+
+msgid "100 blocks a month, free forever. No credit card required."
+msgstr "月100件まで ずっと¥0 ／ クレジットカード登録不要"
 
 msgid "Authenticated Domain"
 msgstr "認証済みドメイン"
