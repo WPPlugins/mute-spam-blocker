@@ -3,7 +3,7 @@
  * Plugin Name: MUTE – Contact Form Spam Blocker Without CAPTCHA
  * Plugin URI:  https://mute-it.com/en/
  * Description: Automatically blocks spam from contact forms. No CAPTCHA. No friction. Just one script.
- * Version:     1.0.18
+ * Version:     1.0.19
  * Author:      Ryu-Raku Inc.
  * Author URI:  https://www.ryu-raku.co.jp/
  * License:     GPL-2.0-or-later
@@ -14,7 +14,7 @@
 
 if ( ! defined( 'ABSPATH' ) ) { exit; }
 
-define( 'MUTE_VERSION',    '1.0.18' );
+define( 'MUTE_VERSION',    '1.0.19' );
 define( 'MUTE_API_BASE',   'https://api.mute-it.com' );
 define( 'MUTE_VERIFY_URL', MUTE_API_BASE . '/verify' );
 define( 'MUTE_SCRIPT_URL', MUTE_API_BASE . '/client.js' );
@@ -100,8 +100,13 @@ function mute_get_status_string() {
     if ( false !== $cached ) { return $cached; }
     $data   = mute_get_status( 5 );
     $status = isset( $data['status'] ) ? $data['status'] : 'error';
-    set_transient( MUTE_STATUS_STR_TRANSIENT, $status,
-        ( 'error' === $status ) ? MUTE_STATUS_ERROR_TTL : MUTE_STATUS_CACHE_TTL );
+    // ★'unregistered' を1時間キャッシュすると、ドメイン登録を済ませたあとも
+    //   「認証が未完了です」の警告が最大1時間出続ける（2026-09-29 報告）。
+    //   未登録・エラーのときは短く持ち、登録後すみやかに表示が切り替わるようにする。
+    $ttl = ( 'error' === $status || 'unregistered' === $status )
+        ? MUTE_STATUS_ERROR_TTL
+        : MUTE_STATUS_CACHE_TTL;
+    set_transient( MUTE_STATUS_STR_TRANSIENT, $status, $ttl );
     return $status;
 }
 
@@ -154,6 +159,9 @@ function mute_admin_page() {
     // 有料申込・解約の直後に管理画面を開いたとき、最大1時間待たずに
     // 遮断の有効/無効が切り替わるようキャッシュを捨ててから取得する。
     delete_transient( MUTE_STATUS_TRANSIENT );
+    // 表示用キャッシュも一緒に捨てる。これが無いと、登録前に一度この画面を開いた場合に
+    // 「認証が未完了」の警告が最大1時間残り続ける。
+    delete_transient( MUTE_STATUS_STR_TRANSIENT );
     $data      = mute_get_status();
     $status    = isset( $data['status'] )         ? $data['status']               : 'error';
     $domain    = isset( $data['domain'] )         ? $data['domain']               : get_site_url();
@@ -335,6 +343,7 @@ function mute_admin_page() {
 register_uninstall_hook( __FILE__, 'mute_uninstall' );
 function mute_uninstall() {
     delete_transient( MUTE_STATUS_TRANSIENT );
+    delete_transient( MUTE_STATUS_STR_TRANSIENT );
     // 将来wp_optionsに保存するデータがあればここで削除
 }
 

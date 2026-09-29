@@ -4,7 +4,7 @@ Tags: contact form spam, spam blocker, anti-spam, contact form, spam protection
 Requires at least: 5.5
 Tested up to:      7.1
 Requires PHP:      7.4
-Stable tag:        1.0.18
+Stable tag:        1.0.19
 License:           GPL-2.0-or-later
 License URI:       https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -167,6 +167,10 @@ Note: Some plugins (e.g., Elementor) can load forms dynamically in popups or via
 
 == Changelog ==
 
+= 1.0.19 =
+* Improved compatibility with third-party form plugins.
+* Fixed an issue where the admin screen could show an outdated registration status.
+
 = 1.0.18 =
 * Clearer wording about the free plan: 100 blocks a month, free forever, no credit card required.
 * The admin screen now states what happens at the limit — blocking pauses for the rest of the month and you are never charged automatically.
@@ -229,6 +233,9 @@ Note: Some plugins (e.g., Elementor) can load forms dynamically in popups or via
 * Initial release.
 
 == Upgrade Notice ==
+
+= 1.0.19 =
+Compatibility and display fixes. Update recommended.
 
 = 1.0.18 =
 Clearer wording for the free plan on the admin screen. Optional update.
