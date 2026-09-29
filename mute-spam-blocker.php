@@ -3,7 +3,7 @@
  * Plugin Name: MUTE – Contact Form Spam Blocker Without CAPTCHA
  * Plugin URI:  https://mute-it.com/en/
  * Description: Automatically blocks spam from contact forms. No CAPTCHA. No friction. Just one script.
- * Version:     1.0.19
+ * Version:     1.0.20
  * Author:      Ryu-Raku Inc.
  * Author URI:  https://www.ryu-raku.co.jp/
  * License:     GPL-2.0-or-later
@@ -14,7 +14,7 @@
 
 if ( ! defined( 'ABSPATH' ) ) { exit; }
 
-define( 'MUTE_VERSION',    '1.0.19' );
+define( 'MUTE_VERSION',    '1.0.20' );
 define( 'MUTE_API_BASE',   'https://api.mute-it.com' );
 define( 'MUTE_VERIFY_URL', MUTE_API_BASE . '/verify' );
 define( 'MUTE_SCRIPT_URL', MUTE_API_BASE . '/client.js' );
@@ -347,6 +347,31 @@ function mute_uninstall() {
     // 将来wp_optionsに保存するデータがあればここで削除
 }
 
+// ── MUTEが差し込んだフィールドを $_POST から取り除く ──────────────────────────
+//   client.js はフォームに mute_token とハニーポット（hp_xxxxxxxxxx / tk_YYYYMMDD）を
+//   hidden で差し込む。これらはMUTEの照合にしか使わないが、$_POST に残ったままだと
+//   フォームプラグイン側の「全項目をメールに出力する」機能（Snow Monkey Forms の
+//   {all-fields} など）に拾われ、管理者への通知メールにも、お客様への自動返信メールにも
+//   意味不明なフィールドが並んでしまう。
+//   照合を行う mute_check_direct_post（優先度10）のあと、フォームプラグインが
+//   POSTを処理する前（優先度11）に取り除く。
+add_action( 'init', 'mute_strip_own_fields', 11 );
+function mute_strip_own_fields() {
+    if ( ! isset( $_SERVER['REQUEST_METHOD'] ) || 'POST' !== sanitize_text_field( wp_unslash( $_SERVER['REQUEST_METHOD'] ) ) ) {
+        return;
+    }
+    // phpcs:disable WordPress.Security.NonceVerification.Missing -- Removing our own fields only; no data is read or acted upon.
+    foreach ( array_keys( $_POST ) as $key ) {
+        if ( 'mute_token' === $key
+             || preg_match( '/^hp_[0-9a-f]{10}$/', $key )
+             || preg_match( '/^tk_\d{8}$/', $key ) ) {
+            unset( $_POST[ $key ] );
+            unset( $_REQUEST[ $key ] );
+        }
+    }
+    // phpcs:enable WordPress.Security.NonceVerification.Missing
+}
+
 // ── 直接POSTブロック ────────────────────────────────────────────────────────────
 
 // バックグラウンドでスパムIPを報告するWP-Cronイベント
@@ -385,8 +410,15 @@ function mute_check_direct_post() {
     if ( ! isset( $_SERVER['REQUEST_METHOD'] ) || 'POST' !== sanitize_text_field( wp_unslash( $_SERVER['REQUEST_METHOD'] ) ) ) return;
 
     // ── WP本体・管理系のPOSTは一切触らない ─────────────────────────
-    if ( is_admin() ) return;                                    // 管理画面
-    if ( wp_doing_ajax() ) return;                               // admin-ajax
+    // 管理画面のPOSTは触らない。ただし admin-ajax.php では is_admin() も true になるため、
+    // ここで一括除外すると admin-ajax 経由で送信するフォームプラグイン
+    // （WPForms / Ninja Forms / Elementor Forms / Forminator など）が
+    // まるごと保護対象から外れてしまう。
+    if ( is_admin() && ! wp_doing_ajax() ) return;               // 管理画面（ajaxを除く）
+
+    // admin-ajax は「MUTEが発行したトークンを伴う送信」だけを検証対象にする。
+    // 他プラグインのajax（カート更新・検索サジェスト・自動保存など）には一切触らない。
+    if ( wp_doing_ajax() && ! isset( $_POST['mute_token'] ) ) return;
     if ( defined( 'REST_REQUEST' ) && REST_REQUEST ) {           // REST（定数が定義済みの場合）
         // REST APIリクエストでも、mute_tokenが無ければ従来通りスルー（Gutenberg等を壊さない）
         // mute_tokenが有る = CF7等のMUTE対応フォーム送信 → 下の検証に進む

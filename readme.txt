@@ -4,7 +4,7 @@ Tags: contact form spam, spam blocker, anti-spam, contact form, spam protection
 Requires at least: 5.5
 Tested up to:      7.1
 Requires PHP:      7.4
-Stable tag:        1.0.19
+Stable tag:        1.0.20
 License:           GPL-2.0-or-later
 License URI:       https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -157,7 +157,7 @@ If those messages are sent by bots — and most of them are — MUTE will block 
 
 MUTE protects forms rendered directly on your page. It does not support forms embedded via iframe (e.g., JotForm, Typeform, Cognito Forms). If you use dynamic forms loaded by SPA frameworks (React, Vue, Next.js) or forms replaced by A/B testing tools, MUTE may not function correctly. Please verify compatibility on the free plan before subscribing.
 
-Note: Some plugins (e.g., Elementor) can load forms dynamically in popups or via Ajax. These configurations should be verified on the free plan.
+As of version 1.0.20, forms that appear after the page has loaded — Elementor pop-ups, modal windows, and multi-step forms — are protected, as are forms that submit via Ajax. If your setup is unusual, you can confirm it on the free plan before subscribing.
 
 == Screenshots ==
 
@@ -166,6 +166,12 @@ Note: Some plugins (e.g., Elementor) can load forms dynamically in popups or via
 3. Register from the WordPress admin and start on the free plan — no settings to configure
 
 == Changelog ==
+
+= 1.0.20 =
+* Improved protection for forms that submit via Ajax, including WPForms, Ninja Forms, Elementor Forms, and Forminator.
+* Forms that appear after the page has loaded — Elementor pop-ups, modal windows, and multi-step forms — are now protected too.
+* Improved compatibility with Snow Monkey Forms, MW WP Form, and Gravity Forms.
+* The plugin's own hidden fields are now removed before other plugins read the submission, so they no longer show up in notification emails, auto-replies, or saved entries.
 
 = 1.0.19 =
 * Improved compatibility with third-party form plugins.
