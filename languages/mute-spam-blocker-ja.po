@@ -21,7 +21,7 @@ msgstr "WordPressマルチサイトをご利用の場合："
 msgid ""
 "If your sites use different domains, each domain requires a separate MUTE "
 "account."
-msgstr "サイトごとにドメインが異なる場合は、それぞれ個別にアカウントの登録が必要です。"
+msgstr "サイトごとにドメインが異なる場合は、それぞれ個別のMUTEアカウントが必要です。"
 
 msgid "Status"
 msgstr "現在のステータス"
@@ -88,8 +88,8 @@ msgstr "ドメイン認証が未完了です。スパムはブロックされて
 msgid "The plugin is active, but MUTE works on a per-domain basis. Until this domain is authenticated, sales emails and spam keep coming through exactly as before."
 msgstr "プラグインは有効ですが、MUTEはドメイン単位で動作します。このドメインを認証するまで、営業メールやスパムはこれまで通り届きます。"
 
-msgid "Register and authenticate this domain"
-msgstr "このドメインを登録・認証する"
+msgid "Open MUTE and start blocking"
+msgstr "MUTEの設定を開く"
 
 msgid "Blocked this month"
 msgstr "今月のブロック数"
@@ -100,11 +100,11 @@ msgstr "無料プラン ― 今月のブロック数"
 msgid "MUTE works on a per-domain basis. Register for free at mute-it.com and authenticate this domain."
 msgstr "MUTEはドメイン単位で動作します。mute-it.com で無料登録し、このドメインを認証してください。"
 
-msgid "Register again"
-msgstr "あらためて登録する"
+msgid "Start using MUTE again"
+msgstr "利用を再開する"
 
 msgid "This MUTE account has been closed and spam blocking is stopped. To use MUTE again, please register this domain once more."
-msgstr "このMUTEアカウントは退会済み（ご利用そのものを終了した状態）で、スパムのブロックは停止しています。再度ご利用になる場合は、このドメインをあらためてご登録ください。"
+msgstr "このMUTEアカウントは退会済みで、スパムのブロックは停止しています。もう一度お使いになる場合は、このドメインで利用を再開してください。"
 
 msgid "Upgrade for unlimited blocking"
 msgstr "有料プランで件数無制限にする"
@@ -117,3 +117,54 @@ msgstr "⚠️ 今月の無料枠を使い切りました ― ブロックが停
 
 msgid "⚠️ This account has been closed"
 msgstr "⚠️ このアカウントは退会済みです"
+
+msgid "⛔ Spam is not being blocked yet"
+msgstr "⛔ まだスパムはブロックされていません"
+
+msgid "Domain"
+msgstr "ドメイン"
+
+msgid "Email"
+msgstr "メールアドレス"
+
+msgid "Company or site name"
+msgstr "会社名・サイト名"
+
+msgid "Start for free"
+msgstr "無料ではじめる"
+
+msgid "You do not have permission to do this."
+msgstr "この操作を行う権限がありません。"
+
+msgid "You are all set. Spam blocking has started on this site."
+msgstr "このサイトのスパムブロックが有効になりました。"
+
+msgid "We could not reach this site from the outside, so we could not confirm it is yours. If the site is password-protected, under maintenance, or not yet public, please try again once it is reachable."
+msgstr "外部からこのサイトにアクセスできなかったため、サイトの確認ができませんでした。公開前・メンテナンス中・アクセス制限（Basic認証など）がかかっている場合は、公開してからもう一度お試しください。"
+
+msgid "That email address is already used for another site. Please use a different one."
+msgstr "このメールアドレスは別のサイトで使用されています。別のアドレスをご入力ください。"
+
+msgid "This domain is already in use."
+msgstr "このドメインではすでにMUTEが有効になっています。"
+
+msgid "Please enter a valid email address."
+msgstr "メールアドレスの形式が正しくありません。"
+
+msgid "Please enter a company or site name."
+msgstr "会社名・サイト名を入力してください。"
+
+msgid "Could not reach MUTE. Please check your connection and try again."
+msgstr "MUTEに接続できませんでした。通信状況をご確認のうえ、もう一度お試しください。"
+
+msgid "Too many attempts. Please wait a while and try again."
+msgstr "試行回数が上限に達しました。しばらく時間をおいてからお試しください。"
+
+msgid "Could not start. Please try again in a moment."
+msgstr "うまくいきませんでした。しばらくしてからもう一度お試しください。"
+
+msgid "100 blocks a month, free forever."
+msgstr "毎月100件まで無料です。"
+
+msgid "Verifying…"
+msgstr "認証中です…"

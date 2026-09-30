@@ -4,7 +4,7 @@ Tags: contact form spam, spam blocker, anti-spam, contact form, spam protection
 Requires at least: 5.5
 Tested up to:      7.1
 Requires PHP:      7.4
-Stable tag:        1.0.20
+Stable tag:        1.2
 License:           GPL-2.0-or-later
 License URI:       https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -84,7 +84,8 @@ This plugin connects to an external service operated by Ryu-Raku Inc. to provide
 
 What is sent, when, and why:
 
-* **Your site's domain** — sent on every admin page load (cached for up to 1 hour) to https://api.mute-it.com/wp/status, to retrieve your plan status and monthly block count for display in the WordPress admin panel.
+* **Your site's domain and the plugin version** — sent on every admin page load (cached for up to 1 hour) to https://api.mute-it.com/wp/status, to retrieve your plan status and monthly block count for display in the WordPress admin panel. The version is used only to identify installations running an outdated release.
+* **Your email address, company or site name, and your site's domain** — sent to https://api.mute-it.com/wp/register **only when you press the "Start for free" button** on the plugin's admin screen, in order to create your MUTE account. Nothing is sent unless you press that button. Immediately afterwards, our service makes one request back to your own site to confirm that the domain is yours.
 * **A loader script** — https://api.mute-it.com/client.js is loaded on your public pages so that bot detection can run in the visitor's browser.
 * **A verification token** — when a form is submitted, a one-time token is sent to https://api.mute-it.com/verify to confirm the submission came from a page protected by MUTE.
 * **The IP address of a blocked submission** — when a submission is identified as bot-generated, the sender's IP address and your site's domain are sent to https://api.mute-it.com/report-spam-ip. This is used to protect other sites from the same bot. The IP address is retained for 90 days and then deleted automatically.
@@ -167,6 +168,10 @@ As of version 1.0.20, forms that appear after the page has loaded — Elementor 
 
 == Changelog ==
 
+= 1.2 =
+* You can now start using MUTE with a single click, right from the WordPress admin screen.
+* Error messages are now easier to understand.
+
 = 1.0.20 =
 * Improved protection for forms that submit via Ajax, including WPForms, Ninja Forms, Elementor Forms, and Forminator.
 * Forms that appear after the page has loaded — Elementor pop-ups, modal windows, and multi-step forms — are now protected too.
@@ -239,6 +244,12 @@ As of version 1.0.20, forms that appear after the page has loaded — Elementor 
 * Initial release.
 
 == Upgrade Notice ==
+
+= 1.2 =
+You can now start using MUTE with a single click, right from the WordPress admin screen. Update recommended.
+
+= 1.0.20 =
+Now covers forms that submit via Ajax (WPForms, Ninja Forms, Elementor, Forminator) and forms that appear after the page loads. Update recommended.
 
 = 1.0.19 =
 Compatibility and display fixes. Update recommended.

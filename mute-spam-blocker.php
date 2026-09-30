@@ -3,7 +3,7 @@
  * Plugin Name: MUTE – Contact Form Spam Blocker Without CAPTCHA
  * Plugin URI:  https://mute-it.com/en/
  * Description: Automatically blocks spam from contact forms. No CAPTCHA. No friction. Just one script.
- * Version:     1.0.20
+ * Version:     1.2
  * Author:      Ryu-Raku Inc.
  * Author URI:  https://www.ryu-raku.co.jp/
  * License:     GPL-2.0-or-later
@@ -14,7 +14,7 @@
 
 if ( ! defined( 'ABSPATH' ) ) { exit; }
 
-define( 'MUTE_VERSION',    '1.0.20' );
+define( 'MUTE_VERSION',    '1.2' );
 define( 'MUTE_API_BASE',   'https://api.mute-it.com' );
 define( 'MUTE_VERIFY_URL', MUTE_API_BASE . '/verify' );
 define( 'MUTE_SCRIPT_URL', MUTE_API_BASE . '/client.js' );
@@ -32,7 +32,6 @@ define( 'MUTE_DASHBOARD',  mute_base_url() . 'dashboard/' );
 define( 'MUTE_SIGNUP_URL', mute_base_url() . 'signup/?from=wp' );
 define( 'MUTE_APPLY_URL',  mute_base_url() . 'apply/?from=wp' );
 
-// WP 4.6以降は自動ロードのためload_plugin_textdomainは不要
 
 add_action( 'wp_enqueue_scripts', 'mute_enqueue_script' );
 function mute_enqueue_script() {
@@ -49,7 +48,9 @@ function mute_enqueue_script() {
 }
 
 function mute_get_status( $timeout = 10 ) {
-    $response = wp_remote_get( MUTE_STATUS_URL, array(
+    // バージョンを添える。MUTE側の管理画面で、古いまま止まっているサイトを見つけるため。
+    $url = add_query_arg( 'v', MUTE_VERSION, MUTE_STATUS_URL );
+    $response = wp_remote_get( $url, array(
         'timeout' => $timeout,
         'headers' => array( 'Origin' => get_site_url() ),
     ) );
@@ -118,7 +119,8 @@ add_action( 'after_plugin_row_' . plugin_basename( __FILE__ ), 'mute_plugin_row_
 function mute_plugin_row_notice( $plugin_file, $plugin_data, $status ) {
     if ( ! current_user_can( 'manage_options' ) ) { return; }
     if ( 'unregistered' !== mute_get_status_string() ) { return; }
-    $signup = mute_base_url() . 'signup/?from=wp&domain=' . rawurlencode( get_site_url() );
+    // ★MUTEのサイトへ飛ばさない。設定はこの管理画面の中で完結する。
+    $signup = admin_url( 'admin.php?page=mute-spam-blocker' );
     ?>
     <tr class="plugin-update-tr active">
       <td colspan="4" class="plugin-update colspanchange">
@@ -126,7 +128,7 @@ function mute_plugin_row_notice( $plugin_file, $plugin_data, $status ) {
           <p>
             <strong><?php esc_html_e( 'Domain authentication is not complete — spam is not being blocked.', 'mute-spam-blocker' ); ?></strong><br>
             <?php esc_html_e( 'The plugin is active, but MUTE works on a per-domain basis. Until this domain is authenticated, sales emails and spam keep coming through exactly as before.', 'mute-spam-blocker' ); ?>
-            <a href="<?php echo esc_url( $signup ); ?>" target="_blank" rel="noopener"><strong><?php esc_html_e( 'Register and authenticate this domain', 'mute-spam-blocker' ); ?></strong></a>
+            <a href="<?php echo esc_url( $signup ); ?>"><strong><?php esc_html_e( 'Open MUTE and start blocking', 'mute-spam-blocker' ); ?></strong></a>
           </p>
         </div>
       </td>
@@ -143,7 +145,12 @@ function mute_add_admin_menu() {
 add_action( 'admin_enqueue_scripts', 'mute_admin_enqueue' );
 function mute_admin_enqueue( $hook ) {
     if ( $hook !== 'toplevel_page_mute-spam-blocker' ) { return; }
-    wp_enqueue_style( 'mute-admin-css', plugin_dir_url( __FILE__ ) . 'assets/css/admin.css', array(), MUTE_VERSION );
+    // ★CSSの更新時刻をバージョンに使う。
+    //   MUTE_VERSION だけだと、同じバージョンのままCSSを直したときに
+    //   ブラウザが古いCSSを掴んだままになり、見た目が変わらない。
+    $mute_css_path = plugin_dir_path( __FILE__ ) . 'assets/css/admin.css';
+    $mute_css_ver  = file_exists( $mute_css_path ) ? (string) filemtime( $mute_css_path ) : MUTE_VERSION;
+    wp_enqueue_style( 'mute-admin-css', plugin_dir_url( __FILE__ ) . 'assets/css/admin.css', array(), $mute_css_ver );
     wp_register_script( 'mute-admin', false, array(), MUTE_VERSION, true );
     wp_enqueue_script( 'mute-admin' );
     wp_add_inline_script( 'mute-admin',
@@ -177,7 +184,22 @@ function mute_admin_page() {
     $apply_url = $wp_token
         ? mute_base_url() . 'apply/?token=' . rawurlencode( $wp_token ) . '&from=wp'
         : MUTE_APPLY_URL;
+
+    // 登録フォームの初期値。WordPressがすでに持っている値をそのまま使い、入力の手間をなくす。
+    $reg_domain  = preg_replace( '/^www\./i', '', (string) wp_parse_url( home_url(), PHP_URL_HOST ) );
+    $reg_email   = (string) get_option( 'admin_email' );
+    $reg_company = (string) get_bloginfo( 'name' );
+
+    // 登録直後のリダイレクトで付く結果表示。
+    // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Display-only notice; no action is taken.
+    $reg_result  = isset( $_GET['mute_result'] ) ? sanitize_key( wp_unslash( $_GET['mute_result'] ) ) : '';
     ?>
+    <?php if ( $reg_result ) :
+        list( $reg_type, $reg_text ) = mute_register_message( $reg_result ); ?>
+        <div class="notice notice-<?php echo esc_attr( $reg_type ); ?> is-dismissible" style="margin:16px 20px 0 0;">
+            <p><?php echo esc_html( $reg_text ); ?></p>
+        </div>
+    <?php endif; ?>
     <div class="mute-wrap">
         <div class="mute-header">
             <span class="mute-logo">MUTE</span>
@@ -186,16 +208,42 @@ function mute_admin_page() {
 
         <?php if ( $status === 'unregistered' ) : ?>
         <div class="mute-card mute-card--warn" id="mute-unregistered-block">
-            <p class="mute-notice-title"><?php esc_html_e( '⛔ Not registered — spam is not being blocked', 'mute-spam-blocker' ); ?></p>
-            <p class="mute-notice-text"><?php esc_html_e( 'MUTE works on a per-domain basis. Register for free at mute-it.com and authenticate this domain.', 'mute-spam-blocker' ); ?></p>
-            <p class="mute-notice-text"><?php esc_html_e( 'Until authentication completes and the domain matches, no spam is blocked — even with the plugin active.', 'mute-spam-blocker' ); ?></p>
-            <div class="mute-row">
-                <span class="mute-label"><?php esc_html_e( 'Domain to authenticate', 'mute-spam-blocker' ); ?></span>
-                <span class="mute-value"><?php echo esc_html( $domain ); ?></span>
-            </div>
-            <a href="<?php echo esc_url( mute_base_url() . 'signup/?from=wp&domain=' . rawurlencode( get_site_url() ) ); ?>" target="_blank" rel="noopener" class="mute-btn mute-btn--primary"><?php esc_html_e( 'Register and start for free', 'mute-spam-blocker' ); ?></a>
-            <p class="mute-cancel-note"><?php esc_html_e( '100 blocks a month, free forever. No credit card required.', 'mute-spam-blocker' ); ?></p>
-            <div class="mute-multisite-note">
+            <p class="mute-notice-title"><?php esc_html_e( '⛔ Spam is not being blocked yet', 'mute-spam-blocker' ); ?></p>
+            <form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+                <?php wp_nonce_field( 'mute_register' ); ?>
+                <input type="hidden" name="action" value="mute_register">
+                <div class="mute-row">
+                    <span class="mute-label"><?php esc_html_e( 'Domain', 'mute-spam-blocker' ); ?></span>
+                    <span class="mute-value"><?php echo esc_html( $reg_domain ); ?></span>
+                </div>
+                <div class="mute-row">
+                    <label class="mute-label" for="mute-email"><?php esc_html_e( 'Email', 'mute-spam-blocker' ); ?></label>
+                    <input type="email" id="mute-email" name="mute_email" class="regular-text" required
+                           value="<?php echo esc_attr( $reg_email ); ?>" style="max-width:280px;">
+                </div>
+                <div class="mute-row">
+                    <label class="mute-label" for="mute-company"><?php esc_html_e( 'Company or site name', 'mute-spam-blocker' ); ?></label>
+                    <input type="text" id="mute-company" name="mute_company" class="regular-text" required
+                           value="<?php echo esc_attr( $reg_company ); ?>" style="max-width:280px;">
+                </div>
+                <p class="mute-start-wrap">
+                    <button type="submit" id="mute-register-btn" class="mute-btn mute-btn--primary mute-btn--hero"
+                            data-busy="<?php echo esc_attr__( 'Verifying…', 'mute-spam-blocker' ); ?>"><?php esc_html_e( 'Start for free', 'mute-spam-blocker' ); ?></button>
+                </p>
+                <script>
+                // 登録には数秒かかる。押しても何も起きないように見えると
+                // 二重に押されるうえ、止まったと思われるのでボタンで状態を示す。
+                document.currentScript.closest('form').addEventListener('submit', function () {
+                    var b = document.getElementById('mute-register-btn');
+                    if (!b) { return; }
+                    b.textContent = b.dataset.busy;
+                    b.style.opacity = '0.7';
+                    b.style.pointerEvents = 'none';
+                });
+                </script>
+                <p class="mute-start-note"><?php esc_html_e( '100 blocks a month, free forever.', 'mute-spam-blocker' ); ?></p>
+            </form>
+            <div class="mute-multisite-note" style="margin-top:40px;">
                 <strong><?php esc_html_e( 'WordPress Multisite users:', 'mute-spam-blocker' ); ?></strong>
                 <?php esc_html_e( 'If your sites use different domains, each domain requires a separate MUTE account.', 'mute-spam-blocker' ); ?>
             </div>
@@ -263,7 +311,7 @@ function mute_admin_page() {
         <div class="mute-card mute-card--expired">
             <p class="mute-notice-title"><?php esc_html_e( '⚠️ This account has been closed', 'mute-spam-blocker' ); ?></p>
             <p class="mute-notice-text"><?php esc_html_e( 'This MUTE account has been closed and spam blocking is stopped. To use MUTE again, please register this domain once more.', 'mute-spam-blocker' ); ?></p>
-            <a href="<?php echo esc_url( $apply_url ); ?>" target="_blank" rel="noopener" class="mute-btn mute-btn--primary"><?php esc_html_e( 'Register again', 'mute-spam-blocker' ); ?></a>
+            <a href="<?php echo esc_url( $apply_url ); ?>" target="_blank" rel="noopener" class="mute-btn mute-btn--primary"><?php esc_html_e( 'Start using MUTE again', 'mute-spam-blocker' ); ?></a>
         </div>
         <div class="mute-card">
             <div class="mute-row">
@@ -286,7 +334,7 @@ function mute_admin_page() {
         </div>
         <div class="mute-card mute-card--actions">
             <a href="<?php echo esc_url( MUTE_DASHBOARD ); ?>" target="_blank" rel="noopener" class="mute-btn mute-btn--secondary"><?php esc_html_e( 'Open Dashboard', 'mute-spam-blocker' ); ?></a>
-            <a href="<?php echo esc_url( $apply_url ); ?>" target="_blank" rel="noopener" class="mute-btn mute-btn--primary"><?php esc_html_e( 'Register again', 'mute-spam-blocker' ); ?></a>
+            <a href="<?php echo esc_url( $apply_url ); ?>" target="_blank" rel="noopener" class="mute-btn mute-btn--primary"><?php esc_html_e( 'Start using MUTE again', 'mute-spam-blocker' ); ?></a>
         </div>
 
         <?php elseif ( $status === 'active' ) : ?>
@@ -344,7 +392,9 @@ register_uninstall_hook( __FILE__, 'mute_uninstall' );
 function mute_uninstall() {
     delete_transient( MUTE_STATUS_TRANSIENT );
     delete_transient( MUTE_STATUS_STR_TRANSIENT );
-    // 将来wp_optionsに保存するデータがあればここで削除
+    // 利用開始まわりで使う一時データも残さない。
+    delete_transient( 'mute_register_challenge' );
+    delete_option( 'mute_activation_redirect' );
 }
 
 // ── MUTEが差し込んだフィールドを $_POST から取り除く ──────────────────────────
@@ -370,6 +420,159 @@ function mute_strip_own_fields() {
         }
     }
     // phpcs:enable WordPress.Security.NonceVerification.Missing
+}
+
+// ── 有効化したらMUTEの画面へ連れていく ────────────────────────────────────────
+//   有効化後はプラグイン一覧に戻るため、「登録しないと何も起きない」ことに
+//   気づかないまま離脱していた。サイドメニューに項目が増えても気づかれない。
+register_activation_hook( __FILE__, 'mute_on_activate' );
+function mute_on_activate() {
+    update_option( 'mute_activation_redirect', 1 );
+}
+
+add_action( 'admin_init', 'mute_activation_redirect' );
+function mute_activation_redirect() {
+    if ( ! get_option( 'mute_activation_redirect' ) ) { return; }
+    delete_option( 'mute_activation_redirect' );
+    // 複数プラグインの一括有効化のときは邪魔になるので何もしない。
+    // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Reading WordPress's own activation flag only.
+    if ( isset( $_GET['activate-multi'] ) ) { return; }
+    if ( ! current_user_can( 'manage_options' ) ) { return; }
+    wp_safe_redirect( admin_url( 'admin.php?page=mute-spam-blocker' ) );
+    exit;
+}
+
+// ── 翻訳の読み込み ──────────────────────────────────────────────────────────
+//   WP4.6以降の自動ロードが読むのは wp-content/languages/plugins/ に配信される
+//   言語パックだけで、プラグインに同梱した languages/ は読まれない。
+//   そのため新しい文言が英語のまま出ていた。同梱ぶんを明示的に読み込む。
+add_action( 'init', 'mute_load_textdomain', 1 );
+function mute_load_textdomain() {
+    // ★同梱の翻訳を「先に」読むこと。
+    //   load_plugin_textdomain() は wp-content/languages/plugins/ に配信済みの
+    //   言語パックが見つかると、その時点で打ち切って同梱ぶんを読まない。
+    //   配信ぶんは前のバージョン時点の内容なので、新しい文言が英語のまま出てしまう。
+    //   先に読み込んでおけば、あとから読まれる配信ぶんに上書きされない。
+    $mofile = plugin_dir_path( __FILE__ ) . 'languages/mute-spam-blocker-' . determine_locale() . '.mo';
+    if ( is_readable( $mofile ) ) {
+        load_textdomain( 'mute-spam-blocker', $mofile );
+    }
+    // 配信ぶんも読む（同梱に無い文言はこちらで補われる）
+    load_plugin_textdomain( 'mute-spam-blocker', false, dirname( plugin_basename( __FILE__ ) ) . '/languages' );
+}
+
+// ── サイト内で登録を完結させる仕組み ──────────────────────────────────────────
+//   これまでは MUTE のサイトへ移動して4項目を入力してもらっていた。
+//   インストールしても登録まで進まない人が大半だったため、
+//   管理画面から出ずにボタン1つで登録できるようにしている。
+//   ★「有効化しただけで自動送信」は WordPress.org のガイドライン違反になる。
+//     値は埋めておくが、送信は必ず本人のボタン操作を経ること。
+
+// MUTE から「本当にこのドメインで動いているか」を確認しに来たときの応答。
+// 直前に自分が作った合言葉を持っているのは、このサイトのプラグインだけ。
+add_action( 'init', 'mute_answer_challenge', 1 );
+function mute_answer_challenge() {
+    if ( ! isset( $_GET['mute_challenge'] ) ) { return; }
+    $code = get_transient( 'mute_register_challenge' );
+    // キャッシュプラグインやCDNに載ると、古い合言葉が返って確認に失敗する。
+    nocache_headers();
+    header( 'Content-Type: text/plain; charset=utf-8' );
+    header( 'X-Robots-Tag: noindex' );
+    if ( $code ) {
+        echo 'MUTE-OK:' . esc_html( $code );
+    }
+    exit;
+}
+
+// 登録ボタンの送信先。
+add_action( 'admin_post_mute_register', 'mute_handle_register' );
+function mute_handle_register() {
+    if ( ! current_user_can( 'manage_options' ) ) {
+        wp_die( esc_html__( 'You do not have permission to do this.', 'mute-spam-blocker' ) );
+    }
+    check_admin_referer( 'mute_register' );
+
+    $email   = isset( $_POST['mute_email'] )   ? sanitize_email( wp_unslash( $_POST['mute_email'] ) )        : '';
+    $company = isset( $_POST['mute_company'] ) ? sanitize_text_field( wp_unslash( $_POST['mute_company'] ) ) : '';
+    $domain  = preg_replace( '/^www\./i', '', (string) wp_parse_url( home_url(), PHP_URL_HOST ) );
+
+    if ( ! is_email( $email ) )       { mute_register_redirect( 'invalid_email' ); }
+    if ( '' === trim( $company ) )    { mute_register_redirect( 'missing_company' ); }
+    if ( '' === $domain )             { mute_register_redirect( 'invalid_domain' ); }
+
+    // 合言葉を作って一時保存する。MUTE はこのあと当サイトへ確認しに来る。
+    try {
+        $code = bin2hex( random_bytes( 16 ) );
+    } catch ( Exception $e ) {
+        mute_register_redirect( 'failed' );
+    }
+    set_transient( 'mute_register_challenge', $code, 5 * MINUTE_IN_SECONDS );
+
+    // MUTE 側が当サイトへ確認に来るぶん、待ち時間は長めに取る。
+    $response = wp_remote_post( MUTE_API_BASE . '/wp/register', array(
+        'timeout' => 25,
+        'headers' => array( 'Content-Type' => 'application/json' ),
+        'body'    => wp_json_encode( array(
+            'domain'         => $domain,
+            'email'          => $email,
+            'company'        => $company,
+            'challenge'      => $code,
+            'plugin_version' => MUTE_VERSION,
+            'lang'           => ( strpos( get_locale(), 'ja' ) !== false ) ? 'ja' : 'en',
+        ) ),
+    ) );
+
+    // 合言葉は使い捨て。成否にかかわらず消す。
+    delete_transient( 'mute_register_challenge' );
+
+    if ( is_wp_error( $response ) ) { mute_register_redirect( 'network' ); }
+
+    $code_http = wp_remote_retrieve_response_code( $response );
+    $body      = json_decode( wp_remote_retrieve_body( $response ), true );
+
+    if ( 200 === $code_http && ! empty( $body['success'] ) ) {
+        // 表示用キャッシュを捨てて、次の画面表示で「登録済み」に切り替わるようにする。
+        delete_transient( MUTE_STATUS_TRANSIENT );
+        delete_transient( MUTE_STATUS_STR_TRANSIENT );
+        mute_register_redirect( 'ok' );
+    }
+
+    $reason = isset( $body['error'] ) ? sanitize_key( $body['error'] ) : 'failed';
+    mute_register_redirect( $reason );
+}
+
+function mute_register_redirect( $result ) {
+    wp_safe_redirect( add_query_arg(
+        'mute_result',
+        rawurlencode( $result ),
+        admin_url( 'admin.php?page=mute-spam-blocker' )
+    ) );
+    exit;
+}
+
+// 登録結果の通知文。
+function mute_register_message( $result ) {
+    switch ( $result ) {
+        case 'ok':
+            return array( 'success', __( 'You are all set. Spam blocking has started on this site.', 'mute-spam-blocker' ) );
+        case 'verification_failed':
+            return array( 'error', __( 'We could not reach this site from the outside, so we could not confirm it is yours. If the site is password-protected, under maintenance, or not yet public, please try again once it is reachable.', 'mute-spam-blocker' ) );
+        case 'email_in_use':
+            return array( 'error', __( 'That email address is already used for another site. Please use a different one.', 'mute-spam-blocker' ) );
+        case 'already_registered':
+            return array( 'error', __( 'This domain is already in use.', 'mute-spam-blocker' ) );
+        case 'invalid_email':
+            return array( 'error', __( 'Please enter a valid email address.', 'mute-spam-blocker' ) );
+        case 'missing_company':
+            return array( 'error', __( 'Please enter a company or site name.', 'mute-spam-blocker' ) );
+        case 'network':
+            return array( 'error', __( 'Could not reach MUTE. Please check your connection and try again.', 'mute-spam-blocker' ) );
+        case 'too many requests':
+        case 'too_many_requests':
+            return array( 'error', __( 'Too many attempts. Please wait a while and try again.', 'mute-spam-blocker' ) );
+        default:
+            return array( 'error', __( 'Could not start. Please try again in a moment.', 'mute-spam-blocker' ) );
+    }
 }
 
 // ── 直接POSTブロック ────────────────────────────────────────────────────────────

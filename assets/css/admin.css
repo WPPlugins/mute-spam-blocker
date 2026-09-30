@@ -313,3 +313,40 @@
 
 /* ── 停止・解約ステータス表示 ── */
 .mute-status--stopped { color: #f43f5e; }
+
+/* ── 利用開始ボタン ────────────────────────────────────────────
+   未登録の状態でいちばん大事な操作。小さく左端にあると気づかれないため、
+   中央に置いて他のボタンよりはっきり大きくする。 */
+/* ★セレクタの先頭に .mute-wrap を付けること。
+   このファイルの上のほうに .mute-wrap p { margin: 0; } があり、
+   詳細度で負けて余白が消える。 */
+.mute-wrap .mute-start-wrap {
+    text-align: center;
+    border-top: 1px solid var(--mute-border);
+    /* margin は「入力欄 → 区切り線」、padding は「区切り線 → ボタン」。
+       どちらも同じだけ空けないと、線がボタンに貼りついて見える。 */
+    margin: 40px 0 0;
+    padding: 40px 0 0;
+}
+
+.mute-btn--hero {
+    font-size: 1.35rem;
+    padding: 22px 64px;
+    border-radius: 10px;
+    letter-spacing: 0.02em;
+}
+
+.mute-wrap .mute-start-note {
+    text-align: center;
+    margin: 20px 0 0;
+    font-size: 0.95rem;
+    color: var(--mute-muted);
+}
+
+@media (max-width: 600px) {
+    .mute-btn--hero {
+        font-size: 1.15rem;
+        padding: 18px 24px;
+        width: 100%;
+    }
+}
