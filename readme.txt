@@ -4,7 +4,7 @@ Tags: contact form spam, spam blocker, anti-spam, contact form, spam protection
 Requires at least: 5.5
 Tested up to:      7.1
 Requires PHP:      7.4
-Stable tag:        1.2
+Stable tag:        1.2.1
 License:           GPL-2.0-or-later
 License URI:       https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -168,6 +168,9 @@ As of version 1.0.20, forms that appear after the page has loaded — Elementor 
 
 == Changelog ==
 
+= 1.2.1 =
+* Performance and reliability improvements.
+
 = 1.2 =
 * You can now start using MUTE with a single click, right from the WordPress admin screen.
 * Error messages are now easier to understand.
@@ -244,6 +247,9 @@ As of version 1.0.20, forms that appear after the page has loaded — Elementor 
 * Initial release.
 
 == Upgrade Notice ==
+
+= 1.2.1 =
+Performance and reliability improvements. Update recommended.
 
 = 1.2 =
 You can now start using MUTE with a single click, right from the WordPress admin screen. Update recommended.
