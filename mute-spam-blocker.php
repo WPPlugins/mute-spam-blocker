@@ -3,7 +3,7 @@
  * Plugin Name: MUTE – Contact Form Spam Blocker Without CAPTCHA
  * Plugin URI:  https://mute-it.com/en/
  * Description: Automatically blocks spam from contact forms. No CAPTCHA. No friction. Just one script.
- * Version:     1.2.1
+ * Version:     1.2.2
  * Author:      Ryu-Raku Inc.
  * Author URI:  https://www.ryu-raku.co.jp/
  * License:     GPL-2.0-or-later
@@ -14,7 +14,7 @@
 
 if ( ! defined( 'ABSPATH' ) ) { exit; }
 
-define( 'MUTE_VERSION',    '1.2.1' );
+define( 'MUTE_VERSION',    '1.2.2' );
 define( 'MUTE_API_BASE',   'https://api.mute-it.com' );
 define( 'MUTE_VERIFY_URL', MUTE_API_BASE . '/verify' );
 define( 'MUTE_SCRIPT_URL', MUTE_API_BASE . '/client.js' );
@@ -621,16 +621,32 @@ function mute_report_block( $ip, $reason ) {
     ) );
 }
 
-function mute_verify_token( $token ) {
-    if ( empty( $token ) ) return false;
-    $response = wp_remote_get( MUTE_VERIFY_URL . '?token=' . rawurlencode( $token ), array(
+// トークンを照合する。戻り値: 'ok'（通す）/ 'ng'（不正）/ 'spam_ip'（スパムIPからの送信）
+function mute_verify_token( $token, $ip = '' ) {
+    if ( empty( $token ) ) return 'ng';
+    $url = MUTE_VERIFY_URL . '?token=' . rawurlencode( $token );
+    if ( $ip ) $url .= '&ip=' . rawurlencode( $ip );
+    $response = wp_remote_get( $url, array(
         'timeout' => 3,
     ) );
     // タイムアウト・エラー時は可用性優先で通す
-    if ( is_wp_error( $response ) ) return true;
-    if ( wp_remote_retrieve_response_code( $response ) !== 200 ) return true;
+    if ( is_wp_error( $response ) ) return 'ok';
+    if ( wp_remote_retrieve_response_code( $response ) !== 200 ) return 'ok';
     $body = json_decode( wp_remote_retrieve_body( $response ), true );
-    return isset( $body['ok'] ) && $body['ok'] === true;
+    if ( isset( $body['ok'] ) && $body['ok'] === true ) return 'ok';
+    return ( isset( $body['r'] ) && 'spam_ip' === $body['r'] ) ? 'spam_ip' : 'ng';
+}
+
+// 送信元IPがスパムIPとして登録されているか。エラー時は可用性優先で false。
+function mute_is_spam_ip( $ip ) {
+    if ( empty( $ip ) ) return false;
+    $domain   = preg_replace( '/^www\./i', '', (string) wp_parse_url( home_url(), PHP_URL_HOST ) );
+    $response = wp_remote_get( add_query_arg( array( 'ip' => rawurlencode( $ip ), 'd' => rawurlencode( $domain ) ), MUTE_API_BASE . '/wp/ip-check' ), array(
+        'timeout' => 3,
+    ) );
+    if ( is_wp_error( $response ) || wp_remote_retrieve_response_code( $response ) !== 200 ) return false;
+    $body = json_decode( wp_remote_retrieve_body( $response ), true );
+    return ! empty( $body['block'] );
 }
 
 add_action( 'init', 'mute_check_direct_post' );
@@ -802,6 +818,13 @@ function mute_check_direct_post() {
             exit;
         }
 
+        // スパムIPからの送信も止める。
+        if ( mute_is_blocking_enabled() && mute_is_spam_ip( $ip ) ) {
+            mute_report_block( $ip, 'spam_ip' );
+            status_header( 200 );
+            exit;
+        }
+
         if ( $ip ) {
             if ( defined( 'DISABLE_WP_CRON' ) && DISABLE_WP_CRON ) {
                 $domain = wp_parse_url( home_url(), PHP_URL_HOST );
@@ -847,21 +870,32 @@ function mute_check_direct_post() {
     //   client.jsは保護対象フォームにのみ mute_token(hidden) を差し込む（worker.js 1956–1961行）。
     //   欄が無い＝MUTE非関与のフォーム、またはトークン未発行（API障害等）のため、
     //   可用性優先（fail-open）でスルーする。これによりコメント・他フォーム・RESTを壊さない。
-    if ( ! isset( $_POST['mute_token'] ) ) return;
+    //   ただし、スパムIPからの送信はトークンの有無にかかわらず止める（ログイン中のユーザーは対象外）。
+    if ( ! isset( $_POST['mute_token'] ) ) {
+        if ( ! is_user_logged_in() && mute_is_blocking_enabled() ) {
+            $ip = mute_client_ip();
+            if ( mute_is_spam_ip( $ip ) ) {
+                mute_report_block( $ip, 'spam_ip' );
+                status_header( 200 );
+                exit;
+            }
+        }
+        return;
+    }
 
     // ── ここから先は「MUTE保護フォームからの送信」とみなしトークンを検証 ──
     $token = sanitize_text_field( wp_unslash( $_POST['mute_token'] ) );
+    $ip    = mute_client_ip();
 
     // トークン検証（タイムアウト・KVエラー時は通す）
-    if ( ! mute_verify_token( $token ) ) {
-        $ip = mute_client_ip();
-
+    $verified = mute_verify_token( $token, $ip );
+    if ( 'ok' !== $verified ) {
         // Botとして処理：何もせず終了（エラー表示なし）
         // ただし遮断は mute_is_blocking_enabled() が true のときのみ。停止中サイトでは
         // ページキャッシュに残った失効トークンで人間の正規送信を消してしまうため、
         // 必ずゲートを通す（下のIP通報で収集は継続される）。
         if ( mute_is_blocking_enabled() ) {
-            mute_report_block( $ip, 'token_invalid' ); // IPの通知を兼ねる
+            mute_report_block( $ip, 'spam_ip' === $verified ? 'spam_ip' : 'token_invalid' ); // IPの通知を兼ねる
             status_header( 200 ); // 403ではなく200を返してBotを混乱させる
             exit;
         }

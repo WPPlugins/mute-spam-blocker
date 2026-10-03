@@ -4,7 +4,7 @@ Tags: contact form spam, spam blocker, anti-spam, contact form, spam protection
 Requires at least: 5.5
 Tested up to:      7.1
 Requires PHP:      7.4
-Stable tag:        1.2.1
+Stable tag:        1.2.2
 License:           GPL-2.0-or-later
 License URI:       https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -46,7 +46,7 @@ MUTE works as a silent spam blocker running in the background of your site. It d
 **How it works:**
 
 * A lightweight script loads automatically on every page of your site
-* It monitors form activity using multiple detection layers — honeypot traps, behavioral analysis, and browser checks
+* It checks form activity using multiple detection layers
 * Bots are identified and blocked before their fake submissions ever reach your inbox
 * Real visitors experience absolutely nothing different — their messages go through normally
 
@@ -80,17 +80,17 @@ A free MUTE account is required. Sign up at [mute-it.com](https://mute-it.com/en
 
 = External Services =
 
-This plugin connects to an external service operated by Ryu-Raku Inc. to provide spam detection and account management features. It is required for the plugin to function.
+This plugin relies on the MUTE spam protection service (api.mute-it.com), operated by Ryu-Raku Inc. The service is required for the plugin to work.
 
-What is sent, when, and why:
+Data sent to the service:
 
-* **Your site's domain and the plugin version** — sent on every admin page load (cached for up to 1 hour) to https://api.mute-it.com/wp/status, to retrieve your plan status and monthly block count for display in the WordPress admin panel. The version is used only to identify installations running an outdated release.
-* **Your email address, company or site name, and your site's domain** — sent to https://api.mute-it.com/wp/register **only when you press the "Start for free" button** on the plugin's admin screen, in order to create your MUTE account. Nothing is sent unless you press that button. Immediately afterwards, our service makes one request back to your own site to confirm that the domain is yours.
-* **A loader script** — https://api.mute-it.com/client.js is loaded on your public pages so that bot detection can run in the visitor's browser.
-* **A verification token** — when a form is submitted, a one-time token is sent to https://api.mute-it.com/verify to confirm the submission came from a page protected by MUTE.
-* **The IP address of a blocked submission** — when a submission is identified as bot-generated, the sender's IP address and your site's domain are sent to https://api.mute-it.com/report-spam-ip. This is used to protect other sites from the same bot. The IP address is retained for 90 days and then deleted automatically.
+* **Your site's domain and the plugin version** — to show your plan and monthly block count in the WordPress admin screen.
+* **Your email address and company or site name** — only when you press the "Start for free" button, to create your MUTE account.
+* **Information about form submissions on your site** — the sender's IP address, browser type, country and a one-time verification value may be sent to detect and block spam. IP addresses of blocked submissions are kept for up to 90 days.
 
-We do not collect or transmit the contents of your form submissions, the names, email addresses, or messages of the people who contact you, or any other visitor data beyond what is listed above.
+A script from the service is also loaded on your public pages to run spam detection.
+
+We never collect the contents of form submissions, or the names, email addresses or messages of the people who contact you.
 
 * Service URL: https://mute-it.com/en/
 * Terms of Service: https://mute-it.com/en/legal/terms/
@@ -167,6 +167,11 @@ As of version 1.0.20, forms that appear after the page has loaded — Elementor 
 3. Register from the WordPress admin and start on the free plan — no settings to configure
 
 == Changelog ==
+
+= 1.2.2 =
+* Improved spam detection accuracy.
+* MUTE now detects and blocks even more spam.
+* Form submissions now complete faster.
 
 = 1.2.1 =
 * Performance and reliability improvements.
@@ -247,6 +252,9 @@ As of version 1.0.20, forms that appear after the page has loaded — Elementor 
 * Initial release.
 
 == Upgrade Notice ==
+
+= 1.2.2 =
+More accurate spam detection, more spam blocked, and faster form submissions. Update recommended.
 
 = 1.2.1 =
 Performance and reliability improvements. Update recommended.
