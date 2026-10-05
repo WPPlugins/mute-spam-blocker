@@ -3,7 +3,7 @@
  * Plugin Name: MUTE – Contact Form Spam Blocker Without CAPTCHA
  * Plugin URI:  https://mute-it.com/en/
  * Description: Automatically blocks spam from contact forms. No CAPTCHA. No friction. Just one script.
- * Version:     1.2.2
+ * Version:     1.2.3
  * Author:      Ryu-Raku Inc.
  * Author URI:  https://www.ryu-raku.co.jp/
  * License:     GPL-2.0-or-later
@@ -14,7 +14,7 @@
 
 if ( ! defined( 'ABSPATH' ) ) { exit; }
 
-define( 'MUTE_VERSION',    '1.2.2' );
+define( 'MUTE_VERSION',    '1.2.3' );
 define( 'MUTE_API_BASE',   'https://api.mute-it.com' );
 define( 'MUTE_VERIFY_URL', MUTE_API_BASE . '/verify' );
 define( 'MUTE_SCRIPT_URL', MUTE_API_BASE . '/client.js' );
@@ -73,9 +73,7 @@ function mute_is_blocking_enabled() {
         return '1' === $cached;
     }
 
-    // フロント側のPOST処理から呼ばれるため、管理画面より短いタイムアウトを使う。
-    // この関数は「これから遮断しようとしている（＝Bot確定の）リクエスト」でのみ
-    // 評価されるので、正規ユーザーの送信が待たされることはない。
+    // フロント側のPOST処理から呼ばれるため、管理画面より短いタイムアウトを使う（結果は1時間保持）。
     $data   = mute_get_status( 3 );
     $status = isset( $data['status'] ) ? $data['status'] : 'error';
 
@@ -397,14 +395,9 @@ function mute_uninstall() {
     delete_option( 'mute_activation_redirect' );
 }
 
-// ── MUTEが差し込んだフィールドを $_POST から取り除く ──────────────────────────
-//   client.js はフォームに mute_token とハニーポット（hp_xxxxxxxxxx / tk_YYYYMMDD）を
-//   hidden で差し込む。これらはMUTEの照合にしか使わないが、$_POST に残ったままだと
-//   フォームプラグイン側の「全項目をメールに出力する」機能（Snow Monkey Forms の
-//   {all-fields} など）に拾われ、管理者への通知メールにも、お客様への自動返信メールにも
-//   意味不明なフィールドが並んでしまう。
-//   照合を行う mute_check_direct_post（優先度10）のあと、フォームプラグインが
-//   POSTを処理する前（優先度11）に取り除く。
+// ── MUTEが差し込んだ非表示の項目を $_POST から取り除く ──────────────────────────
+//   通知メールや自動返信メールに載らないよう、フォームプラグインが POST を処理する前
+//   （優先度11）に取り除く。
 add_action( 'init', 'mute_strip_own_fields', 11 );
 function mute_strip_own_fields() {
     if ( ! isset( $_SERVER['REQUEST_METHOD'] ) || 'POST' !== sanitize_text_field( wp_unslash( $_SERVER['REQUEST_METHOD'] ) ) ) {
@@ -649,6 +642,47 @@ function mute_is_spam_ip( $ip ) {
     return ! empty( $body['block'] );
 }
 
+// 直接送信の判定に対応しているフォームか。対応していれば種類を返す（'cf7' / 'wpforms'）。
+function mute_direct_form_type( $req_path ) {
+    $cf7 = '#/contact-form-7/v\d+/contact-forms/\d+/feedback#';
+    if ( $req_path && preg_match( $cf7, $req_path ) ) return 'cf7';
+    if ( isset( $_GET['rest_route'] )
+         && is_string( $_GET['rest_route'] )
+         && preg_match( $cf7, sanitize_text_field( wp_unslash( $_GET['rest_route'] ) ) ) ) return 'cf7';
+    if ( isset( $_POST['wpforms'] ) && is_array( $_POST['wpforms'] ) && ! empty( $_POST['wpforms']['id'] ) ) return 'wpforms';
+    return '';
+}
+
+// 送信をMUTEで判定する。止めるべきならその理由、通すなら空文字を返す。エラー時は可用性優先で通す。
+function mute_check_submission( $ip, $form_type ) {
+    $header = static function ( $key ) {
+        return isset( $_SERVER[ $key ] ) ? sanitize_text_field( wp_unslash( $_SERVER[ $key ] ) ) : '';
+    };
+    $response = wp_remote_post( MUTE_API_BASE . '/wp/check', array(
+        'timeout' => 3,
+        'headers' => array( 'Content-Type' => 'application/json' ),
+        'body'    => wp_json_encode( array(
+            'd'    => preg_replace( '/^www\./i', '', (string) wp_parse_url( home_url(), PHP_URL_HOST ) ),
+            'ip'   => $ip,
+            'form' => $form_type,
+            'skip' => ( true === apply_filters( 'mute_skip_header_score', false ) ),
+            'h'    => array(
+                'referer'        => $header( 'HTTP_REFERER' ),
+                'accept_lang'    => $header( 'HTTP_ACCEPT_LANGUAGE' ),
+                'content_type'   => $header( 'CONTENT_TYPE' ),
+                'user_agent'     => $header( 'HTTP_USER_AGENT' ),
+                'origin'         => $header( 'HTTP_ORIGIN' ),
+                'sec_fetch_mode' => $header( 'HTTP_SEC_FETCH_MODE' ),
+                'sec_fetch_site' => $header( 'HTTP_SEC_FETCH_SITE' ),
+                'home_host'      => (string) wp_parse_url( home_url(), PHP_URL_HOST ),
+            ),
+        ) ),
+    ) );
+    if ( is_wp_error( $response ) || 200 !== wp_remote_retrieve_response_code( $response ) ) return '';
+    $data = json_decode( wp_remote_retrieve_body( $response ), true );
+    return ( ! empty( $data['block'] ) && ! empty( $data['reason'] ) ) ? sanitize_key( $data['reason'] ) : '';
+}
+
 add_action( 'init', 'mute_check_direct_post' );
 function mute_check_direct_post() {
     // このハンドラは公開POST（CF7・コメント等 “MUTE が発行していない他者フォーム”）を
@@ -667,165 +701,28 @@ function mute_check_direct_post() {
     // まるごと保護対象から外れてしまう。
     if ( is_admin() && ! wp_doing_ajax() ) return;               // 管理画面（ajaxを除く）
 
-    // admin-ajax は「MUTEが発行したトークンを伴う送信」だけを検証対象にする。
-    // 他プラグインのajax（カート更新・検索サジェスト・自動保存など）には一切触らない。
-    if ( wp_doing_ajax() && ! isset( $_POST['mute_token'] ) ) return;
     if ( defined( 'REST_REQUEST' ) && REST_REQUEST ) {           // REST（定数が定義済みの場合）
-        // REST APIリクエストでも、mute_tokenが無ければ従来通りスルー（Gutenberg等を壊さない）
-        // mute_tokenが有る = CF7等のMUTE対応フォーム送信 → 下の検証に進む
         if ( ! isset( $_POST['mute_token'] ) ) return;
     }
     if ( defined( 'XMLRPC_REQUEST' ) && XMLRPC_REQUEST ) return; // XML-RPC
     if ( defined( 'DOING_CRON' ) && DOING_CRON ) return;         // WP-Cron
     if ( isset( $_POST['wp-submit'] ) ) return;                  // ログイン等のWPコアフォーム
 
-    // initフック時点ではREST_REQUEST定数が未定義のため、URLでもREST API等を検出して除外。
-    // $req_path は対策C（CF7 feedback検出）でも使うため、rest_routeチェックより前で算出する。
     $req_path = wp_parse_url( isset( $_SERVER['REQUEST_URI'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REQUEST_URI'] ) ) : '', PHP_URL_PATH );
 
-    // ── 対策C: CF7 feedbackエンドポイントへのtoken省略POSTを検出・IP通知（fail-open維持） ──
-    //   このコードは「観測とIP蓄積」のみ。リクエストは止めない（return / exit しない）。
-    //   目的: 1回目のスパムは通るが、IPを記録することで2回目以降を全契約サイトで防御可能にする。
-    //   MUTE APIダウン時も、report-spam-ipへの通知が失敗するだけでCF7送信自体には影響しない。
-    $is_cf7_feedback = false;
-    // Pretty Permalink経路: /wp-json/contact-form-7/v*/contact-forms/*/feedback
-    // 多言語プレフィックス（/ja/, /en/等）にも対応するため部分一致で判定
-    if ( $req_path && preg_match( '#/contact-form-7/v\d+/contact-forms/\d+/feedback#', $req_path ) ) {
-        $is_cf7_feedback = true;
-    }
-    // Plain Permalink経路: ?rest_route=/contact-form-7/v*/contact-forms/*/feedback
-    // $_GET['rest_route'] は配列で来る攻撃を考慮し、is_string ガードを入れる（PHP 8 で TypeError回避）
-    if ( isset( $_GET['rest_route'] )
-         && is_string( $_GET['rest_route'] )
-         && preg_match( '#/contact-form-7/v\d+/contact-forms/\d+/feedback#', sanitize_text_field( wp_unslash( $_GET['rest_route'] ) ) ) ) {
-        $is_cf7_feedback = true;
-    }
-    if ( $is_cf7_feedback && ! isset( $_POST['mute_token'] ) ) {
-        // フォームページを踏まずに直接POSTしているボットの可能性が高い。
-        // IP情報をMUTE本体に通知し、spam_ip KVに蓄積させる（通知は判定の後で行う）。
+    // ── 対応フォームへのトークン無しの送信 ──
+    $form_type = mute_direct_form_type( $req_path );
+    if ( $form_type && ! isset( $_POST['mute_token'] ) ) {
         $ip = mute_client_ip();
-
-        // ── ヘッダー検証 + UA判定スコアリング（v1.0.11・タイプ2 Bot対策）──
-        //   対象は tokenless の CF7 feedback 直POST のみ（正規送信は client.js が
-        //   mute_token を注入するためこのブロックに到達しない＝誤ブロックしない）。
-        $header_score = 0;
-        $home_host    = (string) wp_parse_url( home_url(), PHP_URL_HOST );
-        $referer      = isset( $_SERVER['HTTP_REFERER'] )         ? sanitize_text_field( wp_unslash( $_SERVER['HTTP_REFERER'] ) )         : '';
-        $accept_lang  = isset( $_SERVER['HTTP_ACCEPT_LANGUAGE'] ) ? sanitize_text_field( wp_unslash( $_SERVER['HTTP_ACCEPT_LANGUAGE'] ) ) : '';
-        $content_type = isset( $_SERVER['CONTENT_TYPE'] )         ? sanitize_text_field( wp_unslash( $_SERVER['CONTENT_TYPE'] ) )         : '';
-        $user_agent   = isset( $_SERVER['HTTP_USER_AGENT'] )      ? sanitize_text_field( wp_unslash( $_SERVER['HTTP_USER_AGENT'] ) )      : '';
-
-        // Referer 判定はホスト単位で比較し、www の有無を正規化する（v1.0.14改善）。
-        //   旧実装は strpos( $referer, $home_host ) の部分一致だったため、
-        //   home_url() が www 付き・実アクセスが www 無し（またはその逆）の環境で
-        //   正規ユーザーに加点してしまっていた。あわせて
-        //   https://evil.example/?ref=home_host のような文字列一致の抜けも塞ぐ。
-        //   URLとして解釈できない Referer は従来どおり部分一致でフォールバック判定。
-        if ( empty( $referer ) ) {
-            $header_score++;
-        } elseif ( $home_host !== '' ) {
-            $referer_host = (string) wp_parse_url( $referer, PHP_URL_HOST );
-            if ( $referer_host !== '' ) {
-                $normalize = static function ( $host ) {
-                    return preg_replace( '/^www\./i', '', strtolower( $host ) );
-                };
-                if ( $normalize( $referer_host ) !== $normalize( $home_host ) ) {
-                    $header_score++;
-                }
-            } elseif ( strpos( $referer, $home_host ) === false ) {
-                $header_score++;
+        if ( mute_is_blocking_enabled() ) {
+            $reason = mute_check_submission( $ip, $form_type );
+            if ( $reason ) {
+                mute_report_block( $ip, $reason );
+                status_header( 200 );
+                exit;
             }
         }
-        if ( empty( $accept_lang ) )                                  $header_score++;
-        if ( stripos( $content_type, 'application/json' ) !== false ) $header_score += 2;
-
-        // UAブラックリスト判定（worker.js の UA_BLACKLIST_PATTERNS と必ず同期すること）
-        $ua_blacklist = array(
-            '/auto-former/i',
-            // HTTPライブラリ直叩きBot（タイプ2）
-            '/python-requests/i',
-            '/python-urllib/i',
-            '/^python\//i',
-            '/^curl\//i',
-            '/^wget\//i',
-            '/^go-http-client\//i',
-            '/^java\//i',
-            '/^php\//i',
-            '/^ruby/i',
-            '/^perl/i',
-            '/scrapy/i',
-            '/^axios\//i',
-            '/^node-fetch\//i',
-            '/^okhttp\//i',
-            // ヘッドレスブラウザ/自動化フレームワーク（タイプ3）
-            // headless[-]?chrome: "HeadlessChrome" と "headless-chrome" の両表記に対応
-            '/headless[-]?chrome/i',
-            '/phantomjs/i',
-            '/^selenium/i',
-            '/puppeteer/i',
-            '/playwright/i',
-            '/nightmare/i',
-            '/electron\/\d+/i',
-        );
-        foreach ( $ua_blacklist as $pattern ) {
-            if ( preg_match( $pattern, $user_agent ) ) {
-                $header_score += 2;
-                break;
-            }
-        }
-
-        // ── Origin / Sec-Fetch ヘッダー検査（v1.0.14追加）──
-        $origin         = isset( $_SERVER['HTTP_ORIGIN'] )         ? sanitize_text_field( wp_unslash( $_SERVER['HTTP_ORIGIN'] ) )         : '';
-        $sec_fetch_mode = isset( $_SERVER['HTTP_SEC_FETCH_MODE'] ) ? sanitize_text_field( wp_unslash( $_SERVER['HTTP_SEC_FETCH_MODE'] ) ) : '';
-        $sec_fetch_site = isset( $_SERVER['HTTP_SEC_FETCH_SITE'] ) ? sanitize_text_field( wp_unslash( $_SERVER['HTTP_SEC_FETCH_SITE'] ) ) : '';
-
-        // Origin: RFC 6454 に基づき、全ブラウザが POST 時に必ず送信する（IE11含む）。
-        // ブラウザ側の対応バージョン差が存在しないため、単独で最も信頼できる指標。
-        // 未送信 = ブラウザ以外からの直接POST とほぼ断定できる → 配点 +2。
-        if ( empty( $origin ) ) $header_score += 2;
-
-        // Sec-Fetch: 送信するブラウザは Mode/Site の両方を送り、非対応ブラウザは
-        // 両方とも送らない。よって2ヘッダーは独立した証拠ではなく、
-        // 各+1 とすると同一事実の二重計上になる（合算して +1 とする）。
-        //
-        // 【重要】fetch API 対応と Sec-Fetch 対応は時期が異なる。
-        //   fetch:     Safari 10.1(2017) / Firefox 39(2015) 〜
-        //   Sec-Fetch: Safari 16.4(2023) / Firefox 90(2021) / Chrome 76 / Edge 79 〜
-        // Safari 10.1〜16.3 や Firefox 39〜89 は、CF7 の fetch 送信で REST API パスに
-        // 正常到達しつつ Sec-Fetch を送らない（iOS15止まりの端末・アプリ内WebView等）。
-        // client.js が動かず mute_token 欠落のまま来た正規ユーザーを誤爆させないため、
-        // Sec-Fetch 欠落だけでは閾値(3点)に到達させない配点にしている。
-        if ( empty( $sec_fetch_mode ) && empty( $sec_fetch_site ) ) $header_score++;
-
-        // 緊急避難用フック。ヘッドレス構成や外部システムからの CF7 REST 直POST 等、
-        // ブラウザ以外の正規送信がある環境ではこのスコアリングを無効化できる。
-        if ( true === apply_filters( 'mute_skip_header_score', false ) ) {
-            $header_score = 0;
-        }
-
-        // スコア3点以上＝明白なBot → 1通目から遮断（403ではなく200でBotを混乱させる）。
-        // 3点未満は exit せず、上のIP通報のみ行って CF7 の通常処理に進む（fail-open維持）。
-        //
-        // 【重要】遮断は mute_is_blocking_enabled() が true のときだけ行う。
-        //   無料枠の超過後・退会後・未登録のサイトでは exit せず素通しさせる。
-        //   スコア判定と上のIP通報はステータスに関わらず実行するため、
-        //   無課金サイトからのスパムIP収集は従来どおり継続する。
-        //   mute_is_blocking_enabled() をこの位置（スコア3点以上＝Bot確定後）で
-        //   呼ぶことで、正規ユーザーの送信にAPI往復のレイテンシを乗せない。
-        if ( $header_score >= 3 && mute_is_blocking_enabled() ) {
-            mute_report_block( $ip, 'cf7_direct_post' ); // IPの通知を兼ねる
-            status_header( 200 );
-            exit;
-        }
-
-        // スパムIPからの送信も止める。
-        if ( mute_is_blocking_enabled() && mute_is_spam_ip( $ip ) ) {
-            mute_report_block( $ip, 'spam_ip' );
-            status_header( 200 );
-            exit;
-        }
-
-        if ( $ip ) {
+        if ( 'cf7' === $form_type && $ip ) {
             if ( defined( 'DISABLE_WP_CRON' ) && DISABLE_WP_CRON ) {
                 $domain = wp_parse_url( home_url(), PHP_URL_HOST );
                 wp_remote_post( MUTE_API_BASE . '/report-spam-ip', array(
@@ -834,7 +731,7 @@ function mute_check_direct_post() {
                     'body'     => json_encode( array(
                         'ip'     => $ip,
                         'domain' => $domain,
-                        'reason' => 'cf7_token_missing', // 分類のため付与
+                        'reason' => 'cf7_token_missing',
                     ) ),
                     'headers'  => array( 'Content-Type' => 'application/json' ),
                 ) );
@@ -842,7 +739,11 @@ function mute_check_direct_post() {
                 wp_schedule_single_event( time(), 'mute_report_spam_ip_event', array( $ip ) );
             }
         }
+        return;
     }
+
+    // admin-ajax は「MUTEが発行したトークンを伴う送信」だけを検証対象にする。
+    if ( wp_doing_ajax() && ! isset( $_POST['mute_token'] ) ) return;
 
     if ( isset( $_GET['rest_route'] ) ) {                        // ?rest_route= 形式のREST
         // Plain permalinkサイトのREST APIでも、mute_tokenが無ければ従来通りスルー
@@ -890,13 +791,10 @@ function mute_check_direct_post() {
     // トークン検証（タイムアウト・KVエラー時は通す）
     $verified = mute_verify_token( $token, $ip );
     if ( 'ok' !== $verified ) {
-        // Botとして処理：何もせず終了（エラー表示なし）
-        // ただし遮断は mute_is_blocking_enabled() が true のときのみ。停止中サイトでは
-        // ページキャッシュに残った失効トークンで人間の正規送信を消してしまうため、
-        // 必ずゲートを通す（下のIP通報で収集は継続される）。
+        // 遮断はブロックが有効なときのみ。
         if ( mute_is_blocking_enabled() ) {
             mute_report_block( $ip, 'spam_ip' === $verified ? 'spam_ip' : 'token_invalid' ); // IPの通知を兼ねる
-            status_header( 200 ); // 403ではなく200を返してBotを混乱させる
+            status_header( 200 );
             exit;
         }
 

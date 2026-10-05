@@ -4,13 +4,17 @@ Tags: contact form spam, spam blocker, anti-spam, contact form, spam protection
 Requires at least: 5.5
 Tested up to:      7.1
 Requires PHP:      7.4
-Stable tag:        1.2.2
+Stable tag:        1.2.3
 License:           GPL-2.0-or-later
 License URI:       https://www.gnu.org/licenses/gpl-2.0.html
 
 Stop spam flooding your inbox from contact forms. No CAPTCHA, no friction. Bots are blocked silently while real inquiries get through.
 
 == Description ==
+
+**NEWS:** Stronger spam protection for WPForms (version 1.2.3).
+
+**Supported form plugins:** Contact Form 7, WPForms, Gravity Forms, Elementor Forms, Ninja Forms, Jetpack Forms, Forminator, Snow Monkey Forms, MW WP Form
 
 **SPAM NEVER STOPS.**
 **Start with your site.**
@@ -86,7 +90,7 @@ Data sent to the service:
 
 * **Your site's domain and the plugin version** — to show your plan and monthly block count in the WordPress admin screen.
 * **Your email address and company or site name** — only when you press the "Start for free" button, to create your MUTE account.
-* **Information about form submissions on your site** — the sender's IP address, browser type, country and a one-time verification value may be sent to detect and block spam. IP addresses of blocked submissions are kept for up to 90 days.
+* **Information about form submissions on your site** — the sender's IP address, browser and request information, country and a one-time verification value may be sent to detect and block spam. IP addresses of blocked submissions are kept for up to 90 days.
 
 A script from the service is also loaded on your public pages to run spam detection.
 
@@ -102,9 +106,8 @@ We never collect the contents of form submissions, or the names, email addresses
 2. Search for **MUTE**.
 3. Click **Install Now**, then click **Activate**.
 4. Open the **MUTE** menu in your WordPress admin panel.
-5. Click **"Register and authenticate your domain"**.
-6. Enter your name, company name, domain and email address, then submit. Your free plan starts right away — up to 100 blocks per month.
-7. Once registered, the spam blocker starts automatically — no additional setup needed.
+5. Check your email address and site name, then click **"Start for free"**. Your free plan starts right away — up to 100 blocks per month.
+6. That's it. The spam blocker starts automatically — no additional setup needed.
 
 **Note:** If you previously added the MUTE script tag manually, please remove it after activating this plugin to avoid duplicate insertion.
 
@@ -167,6 +170,10 @@ As of version 1.0.20, forms that appear after the page has loaded — Elementor 
 3. Register from the WordPress admin and start on the free plan — no settings to configure
 
 == Changelog ==
+
+= 1.2.3 =
+* Stronger spam protection for WPForms.
+* Performance and reliability improvements.
 
 = 1.2.2 =
 * Improved spam detection accuracy.
@@ -252,6 +259,9 @@ As of version 1.0.20, forms that appear after the page has loaded — Elementor 
 * Initial release.
 
 == Upgrade Notice ==
+
+= 1.2.3 =
+Stronger spam protection for WPForms. Update recommended.
 
 = 1.2.2 =
 More accurate spam detection, more spam blocked, and faster form submissions. Update recommended.
