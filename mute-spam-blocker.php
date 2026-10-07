@@ -3,7 +3,7 @@
  * Plugin Name: MUTE – Contact Form Spam Blocker Without CAPTCHA
  * Plugin URI:  https://mute-it.com/en/
  * Description: Automatically blocks spam from contact forms. No CAPTCHA. No friction. Just one script.
- * Version:     1.2.3
+ * Version:     1.2.4
  * Author:      Ryu-Raku Inc.
  * Author URI:  https://www.ryu-raku.co.jp/
  * License:     GPL-2.0-or-later
@@ -14,7 +14,7 @@
 
 if ( ! defined( 'ABSPATH' ) ) { exit; }
 
-define( 'MUTE_VERSION',    '1.2.3' );
+define( 'MUTE_VERSION',    '1.2.4' );
 define( 'MUTE_API_BASE',   'https://api.mute-it.com' );
 define( 'MUTE_VERIFY_URL', MUTE_API_BASE . '/verify' );
 define( 'MUTE_SCRIPT_URL', MUTE_API_BASE . '/client.js' );
@@ -642,7 +642,7 @@ function mute_is_spam_ip( $ip ) {
     return ! empty( $body['block'] );
 }
 
-// 直接送信の判定に対応しているフォームか。対応していれば種類を返す（'cf7' / 'wpforms'）。
+// 直接送信の判定に対応しているフォームか。対応していれば種類を返す（'cf7' / 'wpforms' / 'mwwpform'）。
 function mute_direct_form_type( $req_path ) {
     $cf7 = '#/contact-form-7/v\d+/contact-forms/\d+/feedback#';
     if ( $req_path && preg_match( $cf7, $req_path ) ) return 'cf7';
@@ -650,6 +650,7 @@ function mute_direct_form_type( $req_path ) {
          && is_string( $_GET['rest_route'] )
          && preg_match( $cf7, sanitize_text_field( wp_unslash( $_GET['rest_route'] ) ) ) ) return 'cf7';
     if ( isset( $_POST['wpforms'] ) && is_array( $_POST['wpforms'] ) && ! empty( $_POST['wpforms']['id'] ) ) return 'wpforms';
+    if ( ! empty( $_POST['mw-wp-form-form-id'] ) ) return 'mwwpform';
     return '';
 }
 
