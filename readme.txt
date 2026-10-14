@@ -4,7 +4,7 @@ Tags: contact form spam, spam blocker, anti-spam, contact form, spam protection
 Requires at least: 5.5
 Tested up to:      7.1
 Requires PHP:      7.4
-Stable tag:        1.2.4
+Stable tag:        1.2.5
 License:           GPL-2.0-or-later
 License URI:       https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -12,9 +12,9 @@ Stop spam flooding your inbox from contact forms. No CAPTCHA, no friction. Bots 
 
 == Description ==
 
-**NEWS:** Stronger spam protection for MW WP Form (version 1.2.4).
+**NEWS:** Stronger spam protection for Fluent Forms (version 1.2.5).
 
-**Supported form plugins:** Contact Form 7, WPForms, Gravity Forms, Elementor Forms, Ninja Forms, Jetpack Forms, Forminator, Snow Monkey Forms, MW WP Form
+**Supported form plugins:** Contact Form 7, WPForms, Gravity Forms, Elementor Forms, Ninja Forms, Jetpack Forms, Forminator, Snow Monkey Forms, MW WP Form, Fluent Forms
 
 **SPAM NEVER STOPS.**
 **Start with your site.**
@@ -171,6 +171,9 @@ As of version 1.0.20, forms that appear after the page has loaded — Elementor 
 
 == Changelog ==
 
+= 1.2.5 =
+* Stronger spam protection for Fluent Forms.
+
 = 1.2.4 =
 * Stronger spam protection for MW WP Form.
 
@@ -262,6 +265,9 @@ As of version 1.0.20, forms that appear after the page has loaded — Elementor 
 * Initial release.
 
 == Upgrade Notice ==
+
+= 1.2.5 =
+Stronger spam protection for Fluent Forms. Update recommended.
 
 = 1.2.4 =
 Stronger spam protection for MW WP Form. Update recommended.

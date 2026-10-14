@@ -3,7 +3,7 @@
  * Plugin Name: MUTE – Contact Form Spam Blocker Without CAPTCHA
  * Plugin URI:  https://mute-it.com/en/
  * Description: Automatically blocks spam from contact forms. No CAPTCHA. No friction. Just one script.
- * Version:     1.2.4
+ * Version:     1.2.5
  * Author:      Ryu-Raku Inc.
  * Author URI:  https://www.ryu-raku.co.jp/
  * License:     GPL-2.0-or-later
@@ -14,7 +14,7 @@
 
 if ( ! defined( 'ABSPATH' ) ) { exit; }
 
-define( 'MUTE_VERSION',    '1.2.4' );
+define( 'MUTE_VERSION',    '1.2.5' );
 define( 'MUTE_API_BASE',   'https://api.mute-it.com' );
 define( 'MUTE_VERIFY_URL', MUTE_API_BASE . '/verify' );
 define( 'MUTE_SCRIPT_URL', MUTE_API_BASE . '/client.js' );
@@ -642,7 +642,19 @@ function mute_is_spam_ip( $ip ) {
     return ! empty( $body['block'] );
 }
 
-// 直接送信の判定に対応しているフォームか。対応していれば種類を返す（'cf7' / 'wpforms' / 'mwwpform'）。
+// 送信に含まれる mute_token を返す。無ければ null。
+function mute_posted_token() {
+    // phpcs:disable WordPress.Security.NonceVerification.Missing -- Reading our own token only; authenticity is enforced via server-side /verify.
+    if ( isset( $_POST['mute_token'] ) ) return sanitize_text_field( wp_unslash( $_POST['mute_token'] ) );
+    if ( isset( $_POST['action'], $_POST['data'] ) && 'fluentform_submit' === $_POST['action'] && is_string( $_POST['data'] ) ) {
+        parse_str( wp_unslash( $_POST['data'] ), $fields );
+        if ( isset( $fields['mute_token'] ) ) return sanitize_text_field( $fields['mute_token'] );
+    }
+    return null;
+    // phpcs:enable WordPress.Security.NonceVerification.Missing
+}
+
+// 直接送信の判定に対応しているフォームか。対応していれば種類を返す（'cf7' / 'wpforms' / 'mwwpform' / 'fluentform'）。
 function mute_direct_form_type( $req_path ) {
     $cf7 = '#/contact-form-7/v\d+/contact-forms/\d+/feedback#';
     if ( $req_path && preg_match( $cf7, $req_path ) ) return 'cf7';
@@ -651,6 +663,7 @@ function mute_direct_form_type( $req_path ) {
          && preg_match( $cf7, sanitize_text_field( wp_unslash( $_GET['rest_route'] ) ) ) ) return 'cf7';
     if ( isset( $_POST['wpforms'] ) && is_array( $_POST['wpforms'] ) && ! empty( $_POST['wpforms']['id'] ) ) return 'wpforms';
     if ( ! empty( $_POST['mw-wp-form-form-id'] ) ) return 'mwwpform';
+    if ( wp_doing_ajax() && isset( $_POST['action'] ) && 'fluentform_submit' === $_POST['action'] ) return 'fluentform';
     return '';
 }
 
@@ -695,6 +708,8 @@ function mute_check_direct_post() {
     // POSTリクエスト以外は対象外
     if ( ! isset( $_SERVER['REQUEST_METHOD'] ) || 'POST' !== sanitize_text_field( wp_unslash( $_SERVER['REQUEST_METHOD'] ) ) ) return;
 
+    $token = mute_posted_token();
+
     // ── WP本体・管理系のPOSTは一切触らない ─────────────────────────
     // 管理画面のPOSTは触らない。ただし admin-ajax.php では is_admin() も true になるため、
     // ここで一括除外すると admin-ajax 経由で送信するフォームプラグイン
@@ -703,7 +718,7 @@ function mute_check_direct_post() {
     if ( is_admin() && ! wp_doing_ajax() ) return;               // 管理画面（ajaxを除く）
 
     if ( defined( 'REST_REQUEST' ) && REST_REQUEST ) {           // REST（定数が定義済みの場合）
-        if ( ! isset( $_POST['mute_token'] ) ) return;
+        if ( null === $token ) return;
     }
     if ( defined( 'XMLRPC_REQUEST' ) && XMLRPC_REQUEST ) return; // XML-RPC
     if ( defined( 'DOING_CRON' ) && DOING_CRON ) return;         // WP-Cron
@@ -713,7 +728,7 @@ function mute_check_direct_post() {
 
     // ── 対応フォームへのトークン無しの送信 ──
     $form_type = mute_direct_form_type( $req_path );
-    if ( $form_type && ! isset( $_POST['mute_token'] ) ) {
+    if ( $form_type && null === $token ) {
         $ip = mute_client_ip();
         if ( mute_is_blocking_enabled() ) {
             $reason = mute_check_submission( $ip, $form_type );
@@ -744,17 +759,17 @@ function mute_check_direct_post() {
     }
 
     // admin-ajax は「MUTEが発行したトークンを伴う送信」だけを検証対象にする。
-    if ( wp_doing_ajax() && ! isset( $_POST['mute_token'] ) ) return;
+    if ( wp_doing_ajax() && null === $token ) return;
 
     if ( isset( $_GET['rest_route'] ) ) {                        // ?rest_route= 形式のREST
         // Plain permalinkサイトのREST APIでも、mute_tokenが無ければ従来通りスルー
-        if ( ! isset( $_POST['mute_token'] ) ) return;
+        if ( null === $token ) return;
     }
     if ( $req_path ) {
         $rest_prefix = '/' . trim( rest_get_url_prefix(), '/' ) . '/'; // 通常 /wp-json/
         if ( strpos( $req_path, $rest_prefix ) !== false ) {         // /wp-json/（サブディレクトリ含む）
             // REST APIパスでも、mute_tokenが無ければ従来通りスルー
-            if ( ! isset( $_POST['mute_token'] ) ) return;
+            if ( null === $token ) return;
         }
         if ( strpos( $req_path, 'wp-comments-post.php' ) !== false ) return; // コメント投稿
         if ( strpos( $req_path, 'wp-login.php' ) !== false )         return; // ログイン
@@ -765,7 +780,7 @@ function mute_check_direct_post() {
     // WooCommerce有効時は一律除外（init時点ではis_checkout()/is_cart()が使えないため）
     if ( function_exists( 'WC' ) ) {
         // WooCommerce有効サイトでも、mute_tokenが無ければ従来通り一律除外
-        if ( ! isset( $_POST['mute_token'] ) ) return;
+        if ( null === $token ) return;
     }
 
     // ── 肝：MUTEのトークン欄が無い送信はMUTE対象外。一切触らない ──
@@ -773,7 +788,7 @@ function mute_check_direct_post() {
     //   欄が無い＝MUTE非関与のフォーム、またはトークン未発行（API障害等）のため、
     //   可用性優先（fail-open）でスルーする。これによりコメント・他フォーム・RESTを壊さない。
     //   ただし、スパムIPからの送信はトークンの有無にかかわらず止める（ログイン中のユーザーは対象外）。
-    if ( ! isset( $_POST['mute_token'] ) ) {
+    if ( null === $token ) {
         if ( ! is_user_logged_in() && mute_is_blocking_enabled() ) {
             $ip = mute_client_ip();
             if ( mute_is_spam_ip( $ip ) ) {
@@ -786,7 +801,6 @@ function mute_check_direct_post() {
     }
 
     // ── ここから先は「MUTE保護フォームからの送信」とみなしトークンを検証 ──
-    $token = sanitize_text_field( wp_unslash( $_POST['mute_token'] ) );
     $ip    = mute_client_ip();
 
     // トークン検証（タイムアウト・KVエラー時は通す）
