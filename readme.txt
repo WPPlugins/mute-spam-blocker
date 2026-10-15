@@ -1,18 +1,18 @@
 === MUTE – Contact Form Spam Blocker Without CAPTCHA ===
 Contributors:      rrk14mat
-Tags: contact form spam, spam blocker, anti-spam, contact form, spam protection
+Tags: contact form spam, spam blocker, anti-spam, ai bot, spam protection
 Requires at least: 5.5
 Tested up to:      7.1
 Requires PHP:      7.4
-Stable tag:        1.2.5
+Stable tag:        1.2.6
 License:           GPL-2.0-or-later
 License URI:       https://www.gnu.org/licenses/gpl-2.0.html
 
-Stop spam flooding your inbox from contact forms. No CAPTCHA, no friction. Bots are blocked silently while real inquiries get through.
+Stop spam and AI bot attacks from your contact forms. No CAPTCHA, no friction. Bots are blocked silently while real inquiries get through.
 
 == Description ==
 
-**NEWS:** Stronger spam protection for Fluent Forms (version 1.2.5).
+**NEWS:** Stronger spam protection for Contact Form 7 (version 1.2.6).
 
 **Supported form plugins:** Contact Form 7, WPForms, Gravity Forms, Elementor Forms, Ninja Forms, Jetpack Forms, Forminator, Snow Monkey Forms, MW WP Form, Fluent Forms
 
@@ -42,6 +42,14 @@ You're not alone. These are the situations we hear about every day:
 Bots (automated programs) are constantly crawling the web, hunting for unprotected contact forms to exploit. Once they find yours, the fake submissions keep getting sent again and again. Standard solutions like CAPTCHA ask your real visitors to prove they're human — that friction costs you leads.
 
 There's a better way.
+
+= Protect Your Contact Form from AI Attacks =
+
+AI has made spam bots far more convincing. Today's AI-powered bots don't just fill in a form and hit send — they imitate real people: opening the page like a visitor, moving the mouse, typing at a human pace, and pausing before they submit. Their messages read naturally too, so neither your eyes nor a simple spam filter can tell them apart. And because these messages arrive through your own contact form, they are easy to trust. That makes your form an entry point that is often overlooked.
+
+MUTE is built to tell a real visitor from a program that is pretending to be one. It does not rely on the wording of the message — it checks how the form is actually being used, and stops automated submissions before they reach your inbox, even when they are disguised as human. It is a free first step that any small business can take today.
+
+MUTE protects your contact form only. It does not replace antivirus software or a firewall, and it does not stop messages typed and sent by a real person.
 
 = How MUTE Solves It =
 
@@ -117,6 +125,9 @@ We never collect the contents of form submissions, or the names, email addresses
 
 Yes — that's exactly the problem MUTE is designed to solve. Once installed and activated, MUTE silently blocks bot-generated spam before it ever reaches your inbox. There is no warmup period — blocking begins as soon as the plugin is active.
 
+= Can MUTE stop AI attacks? =
+Yes, for your contact form. AI-powered bots now imitate human behavior — moving the mouse, typing at a human pace, and writing natural-looking messages. MUTE looks at how the form is being operated, not just at what the message says, so it can stop automated submissions sent by AI and bots even when they pretend to be human. It protects the contact form only, and messages typed by a real person are not blocked.
+
 = Do I need an account? =
 
 Yes. A free MUTE account is required. Sign up at [mute-it.com](https://mute-it.com/en/?utm_source=wporg&utm_medium=readme&utm_campaign=faq) — no credit card needed. The free plan covers up to 100 blocks per month.
@@ -170,6 +181,9 @@ As of version 1.0.20, forms that appear after the page has loaded — Elementor 
 3. Register from the WordPress admin and start on the free plan — no settings to configure
 
 == Changelog ==
+
+= 1.2.6 =
+* Stronger spam protection for Contact Form 7.
 
 = 1.2.5 =
 * Stronger spam protection for Fluent Forms.
@@ -265,6 +279,9 @@ As of version 1.0.20, forms that appear after the page has loaded — Elementor 
 * Initial release.
 
 == Upgrade Notice ==
+
+= 1.2.6 =
+Stronger spam protection for Contact Form 7. Update recommended.
 
 = 1.2.5 =
 Stronger spam protection for Fluent Forms. Update recommended.
