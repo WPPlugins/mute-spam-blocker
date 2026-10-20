@@ -4,7 +4,7 @@ Tags: contact form spam, spam blocker, anti-spam, ai bot, spam protection
 Requires at least: 5.5
 Tested up to:      7.1
 Requires PHP:      7.4
-Stable tag:        1.2.6
+Stable tag:        1.2.7
 License:           GPL-2.0-or-later
 License URI:       https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -12,7 +12,7 @@ Stop spam and AI bot attacks from your contact forms. No CAPTCHA, no friction. B
 
 == Description ==
 
-**NEWS:** Stronger spam protection for Contact Form 7 (version 1.2.6).
+**NEWS:** Stronger spam protection for Forminator (version 1.2.7).
 
 **Supported form plugins:** Contact Form 7, WPForms, Gravity Forms, Elementor Forms, Ninja Forms, Jetpack Forms, Forminator, Snow Monkey Forms, MW WP Form, Fluent Forms
 
@@ -182,6 +182,9 @@ As of version 1.0.20, forms that appear after the page has loaded — Elementor 
 
 == Changelog ==
 
+= 1.2.7 =
+* Stronger spam protection for Forminator.
+
 = 1.2.6 =
 * Stronger spam protection for Contact Form 7.
 
@@ -279,6 +282,9 @@ As of version 1.0.20, forms that appear after the page has loaded — Elementor 
 * Initial release.
 
 == Upgrade Notice ==
+
+= 1.2.7 =
+Stronger spam protection for Forminator. Update recommended.
 
 = 1.2.6 =
 Stronger spam protection for Contact Form 7. Update recommended.
