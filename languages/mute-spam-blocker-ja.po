@@ -168,3 +168,15 @@ msgstr "毎月100件まで無料です。"
 
 msgid "Verifying…"
 msgstr "認証中です…"
+
+msgid "MUTE – Contact Form Spam Blocker Without CAPTCHA"
+msgstr "MUTE – フォームからの迷惑な営業メールを自動ブロック"
+
+msgid "Ryu-Raku Inc."
+msgstr "有限会社流楽"
+
+msgid "Automatically blocks spam from contact forms. No CAPTCHA. No friction. Just one script."
+msgstr "お問い合わせフォームへのスパムを自動でブロック。キャプチャなし、設定なし、タグ1行だけ。"
+
+msgid "https://mute-it.com/en/"
+msgstr "https://mute-it.com/"
