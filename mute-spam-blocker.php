@@ -3,7 +3,7 @@
  * Plugin Name: MUTE – Contact Form Spam Blocker Without CAPTCHA
  * Plugin URI:  https://mute-it.com/en/
  * Description: Automatically blocks spam from contact forms. No CAPTCHA. No friction. Just one script.
- * Version:           1.2.8
+ * Version:           1.2.9
  * Author:      Ryu-Raku Inc.
  * Author URI:  https://www.ryu-raku.co.jp/
  * License:     GPL-2.0-or-later
@@ -14,7 +14,7 @@
 
 if ( ! defined( 'ABSPATH' ) ) { exit; }
 
-define( 'MUTE_VERSION',    '1.2.8' );
+define( 'MUTE_VERSION',    '1.2.9' );
 define( 'MUTE_API_BASE',   'https://api.mute-it.com' );
 define( 'MUTE_VERIFY_URL', MUTE_API_BASE . '/verify' );
 define( 'MUTE_SCRIPT_URL', MUTE_API_BASE . '/client.js' );
@@ -805,6 +805,7 @@ function mute_ft_cf7( $fields ) {
 }
 add_action( 'wpforms_display_submit_before', 'mute_ft_echo' );
 add_action( 'fluentform/form_element_start', 'mute_ft_echo' );
+add_action( 'snow_monkey_forms/form/append', 'mute_ft_echo' );
 function mute_ft_echo() {
     echo mute_form_ticket_input(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in mute_form_ticket_input().
 }
@@ -814,7 +815,7 @@ function mute_ft_append( $html ) {
     return $html . mute_form_ticket_input();
 }
 
-// 直接送信の判定に対応しているフォームか。対応していれば種類を返す（'cf7' / 'wpforms' / 'mwwpform' / 'fluentform' / 'forminator'）。
+// 直接送信の判定に対応しているフォームか。対応していれば種類を返す（'cf7' / 'wpforms' / 'mwwpform' / 'fluentform' / 'forminator' / 'snowmonkey'）。
 function mute_direct_form_type( $req_path ) {
     // phpcs:disable WordPress.Security.NonceVerification.Missing, WordPress.Security.NonceVerification.Recommended -- Only detects which form plugin a public POST is for.
     $cf7 = '#/contact-form-7/v\d+/contact-forms/\d+/feedback#';
@@ -827,6 +828,7 @@ function mute_direct_form_type( $req_path ) {
     if ( ! empty( $_POST['mw-wp-form-form-id'] ) ) return 'mwwpform';
     if ( wp_doing_ajax() && isset( $_POST['action'] ) && 'fluentform_submit' === $_POST['action'] ) return 'fluentform';
     if ( isset( $_POST['action'] ) && 'forminator_submit_form_custom-forms' === $_POST['action'] && ! empty( $_POST['form_id'] ) ) return 'forminator';
+    if ( isset( $_POST['snow-monkey-forms-meta'] ) && is_array( $_POST['snow-monkey-forms-meta'] ) ) return 'snowmonkey';
     // phpcs:enable WordPress.Security.NonceVerification.Missing, WordPress.Security.NonceVerification.Recommended
     return '';
 }
