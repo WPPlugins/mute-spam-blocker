@@ -3,7 +3,7 @@
  * Plugin Name: MUTE – Contact Form Spam Blocker Without CAPTCHA
  * Plugin URI:  https://mute-it.com/en/
  * Description: Automatically blocks spam from contact forms. No CAPTCHA. No friction. Just one script.
- * Version:           1.2.9
+ * Version:           1.2.10
  * Author:      Ryu-Raku Inc.
  * Author URI:  https://www.ryu-raku.co.jp/
  * License:     GPL-2.0-or-later
@@ -14,7 +14,7 @@
 
 if ( ! defined( 'ABSPATH' ) ) { exit; }
 
-define( 'MUTE_VERSION',    '1.2.9' );
+define( 'MUTE_VERSION',    '1.2.10' );
 define( 'MUTE_API_BASE',   'https://api.mute-it.com' );
 define( 'MUTE_VERIFY_URL', MUTE_API_BASE . '/verify' );
 define( 'MUTE_SCRIPT_URL', MUTE_API_BASE . '/client.js' );
@@ -814,8 +814,21 @@ add_filter( 'forminator_render_form_submit_markup', 'mute_ft_append' );
 function mute_ft_append( $html ) {
     return $html . mute_form_ticket_input();
 }
+// MetForm はフォームをブラウザ側で組み立てるため、送信の直前に確認用の項目を入れる。
+add_action( 'wp_enqueue_scripts', 'mute_ft_metform' );
+function mute_ft_metform() {
+    if ( ! defined( 'METFORM_VERSION' ) ) return;
+    wp_register_script( 'mute-ft', false, array(), MUTE_VERSION, array( 'in_footer' => true ) );
+    wp_enqueue_script( 'mute-ft' );
+    wp_add_inline_script( 'mute-ft', '(function(){var v=' . wp_json_encode( mute_form_ticket() ) . ';'
+        . 'function a(){document.querySelectorAll(".mf-form-wrapper form").forEach(function(f){'
+        . 'if(f.querySelector("input[name=mute_ft]"))return;var i=document.createElement("input");'
+        . 'i.type="hidden";i.name="mute_ft";i.value=v;f.appendChild(i);});}'
+        . 'document.addEventListener("click",a,true);document.addEventListener("submit",a,true);'
+        . 'if(document.readyState!=="loading")a();else document.addEventListener("DOMContentLoaded",a);})();' );
+}
 
-// 直接送信の判定に対応しているフォームか。対応していれば種類を返す（'cf7' / 'wpforms' / 'mwwpform' / 'fluentform' / 'forminator' / 'snowmonkey'）。
+// 直接送信の判定に対応しているフォームか。対応していれば種類を返す（'cf7' / 'wpforms' / 'mwwpform' / 'fluentform' / 'forminator' / 'snowmonkey' / 'metform'）。
 function mute_direct_form_type( $req_path ) {
     // phpcs:disable WordPress.Security.NonceVerification.Missing, WordPress.Security.NonceVerification.Recommended -- Only detects which form plugin a public POST is for.
     $cf7 = '#/contact-form-7/v\d+/contact-forms/\d+/feedback#';
@@ -829,6 +842,11 @@ function mute_direct_form_type( $req_path ) {
     if ( wp_doing_ajax() && isset( $_POST['action'] ) && 'fluentform_submit' === $_POST['action'] ) return 'fluentform';
     if ( isset( $_POST['action'] ) && 'forminator_submit_form_custom-forms' === $_POST['action'] && ! empty( $_POST['form_id'] ) ) return 'forminator';
     if ( isset( $_POST['snow-monkey-forms-meta'] ) && is_array( $_POST['snow-monkey-forms-meta'] ) ) return 'snowmonkey';
+    $metform = '#/metform/v1/entries/insert/\d+#';
+    if ( $req_path && preg_match( $metform, $req_path ) ) return 'metform';
+    if ( isset( $_GET['rest_route'] )
+         && is_string( $_GET['rest_route'] )
+         && preg_match( $metform, sanitize_text_field( wp_unslash( $_GET['rest_route'] ) ) ) ) return 'metform';
     // phpcs:enable WordPress.Security.NonceVerification.Missing, WordPress.Security.NonceVerification.Recommended
     return '';
 }
