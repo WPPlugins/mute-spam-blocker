@@ -3,7 +3,7 @@
  * Plugin Name: MUTE – Contact Form Spam Blocker Without CAPTCHA
  * Plugin URI:  https://mute-it.com/en/
  * Description: Automatically blocks spam from contact forms. No CAPTCHA. No friction. Just one script.
- * Version:           1.2.10
+ * Version:           1.2.11
  * Author:      Ryu-Raku Inc.
  * Author URI:  https://www.ryu-raku.co.jp/
  * License:     GPL-2.0-or-later
@@ -14,7 +14,7 @@
 
 if ( ! defined( 'ABSPATH' ) ) { exit; }
 
-define( 'MUTE_VERSION',    '1.2.10' );
+define( 'MUTE_VERSION',    '1.2.11' );
 define( 'MUTE_API_BASE',   'https://api.mute-it.com' );
 define( 'MUTE_VERIFY_URL', MUTE_API_BASE . '/verify' );
 define( 'MUTE_SCRIPT_URL', MUTE_API_BASE . '/client.js' );
@@ -406,7 +406,7 @@ function mute_strip_own_fields() {
     if ( ! isset( $_SERVER['REQUEST_METHOD'] ) || 'POST' !== sanitize_text_field( wp_unslash( $_SERVER['REQUEST_METHOD'] ) ) ) {
         return;
     }
-    // phpcs:disable WordPress.Security.NonceVerification.Missing -- Removing our own fields only; no data is read or acted upon.
+    // phpcs:disable WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Removing our own fields only; no data is read or acted upon.
     foreach ( array_keys( $_POST ) as $key ) {
         if ( 'mute_token' === $key
              || 'mute_ft' === $key
@@ -416,7 +416,16 @@ function mute_strip_own_fields() {
             unset( $_REQUEST[ $key ] );
         }
     }
-    // phpcs:enable WordPress.Security.NonceVerification.Missing
+    if ( isset( $_POST['action'], $_POST['formData'] ) && 'nf_ajax_submit' === $_POST['action'] && is_string( $_POST['formData'] ) ) {
+        $data = json_decode( wp_unslash( $_POST['formData'] ), true );
+        if ( is_array( $data ) && isset( $data['extra'] ) && is_array( $data['extra'] )
+             && ( isset( $data['extra']['mute_ft'] ) || isset( $data['extra']['mute_token'] ) ) ) {
+            unset( $data['extra']['mute_ft'], $data['extra']['mute_token'] );
+            $_POST['formData']    = wp_slash( wp_json_encode( $data ) );
+            $_REQUEST['formData'] = $_POST['formData'];
+        }
+    }
+    // phpcs:enable WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
 }
 
 // ── 有効化したらMUTEの画面へ連れていく ────────────────────────────────────────
@@ -769,6 +778,10 @@ function mute_posted_field( $name ) {
         parse_str( wp_unslash( $_POST['data'] ), $fields );
         if ( isset( $fields[ $name ] ) && is_string( $fields[ $name ] ) ) return sanitize_text_field( $fields[ $name ] );
     }
+    if ( isset( $_POST['action'], $_POST['formData'] ) && 'nf_ajax_submit' === $_POST['action'] && is_string( $_POST['formData'] ) ) {
+        $data = json_decode( wp_unslash( $_POST['formData'] ), true );
+        if ( isset( $data['extra'][ $name ] ) && is_string( $data['extra'][ $name ] ) ) return sanitize_text_field( $data['extra'][ $name ] );
+    }
     return null;
     // phpcs:enable WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
 }
@@ -828,7 +841,20 @@ function mute_ft_metform() {
         . 'if(document.readyState!=="loading")a();else document.addEventListener("DOMContentLoaded",a);})();' );
 }
 
-// 直接送信の判定に対応しているフォームか。対応していれば種類を返す（'cf7' / 'wpforms' / 'mwwpform' / 'fluentform' / 'forminator' / 'snowmonkey' / 'metform'）。
+// Ninja Forms は入力欄ではなく独自の形式で送るため、送信の直前に確認用の項目を添える。
+add_action( 'wp_enqueue_scripts', 'mute_ft_ninja' );
+function mute_ft_ninja() {
+    if ( ! class_exists( 'Ninja_Forms' ) ) return;
+    wp_register_script( 'mute-ft-nf', false, array(), MUTE_VERSION, array( 'in_footer' => true ) );
+    wp_enqueue_script( 'mute-ft-nf' );
+    wp_add_inline_script( 'mute-ft-nf', '(function(){var v=' . wp_json_encode( mute_form_ticket() ) . ',d=0;'
+        . 'function a(){if(d||!window.nfRadio)return d;d=1;nfRadio.channel("forms").on("before:submit",function(m){'
+        . 'var x=m&&m.get&&m.get("extra");if(x)x.mute_ft=v;});return 1;}'
+        . 'if(!a()){var n=0,t=setInterval(function(){if(a()||++n>300)clearInterval(t);},100);'
+        . '["pointerdown","keydown","focusin","touchstart"].forEach(function(e){document.addEventListener(e,a,true);});}})();' );
+}
+
+// 直接送信の判定に対応しているフォームか。対応していれば種類を返す（'cf7' / 'wpforms' / 'mwwpform' / 'fluentform' / 'forminator' / 'snowmonkey' / 'metform' / 'ninja'）。
 function mute_direct_form_type( $req_path ) {
     // phpcs:disable WordPress.Security.NonceVerification.Missing, WordPress.Security.NonceVerification.Recommended -- Only detects which form plugin a public POST is for.
     $cf7 = '#/contact-form-7/v\d+/contact-forms/\d+/feedback#';
@@ -842,6 +868,7 @@ function mute_direct_form_type( $req_path ) {
     if ( wp_doing_ajax() && isset( $_POST['action'] ) && 'fluentform_submit' === $_POST['action'] ) return 'fluentform';
     if ( isset( $_POST['action'] ) && 'forminator_submit_form_custom-forms' === $_POST['action'] && ! empty( $_POST['form_id'] ) ) return 'forminator';
     if ( isset( $_POST['snow-monkey-forms-meta'] ) && is_array( $_POST['snow-monkey-forms-meta'] ) ) return 'snowmonkey';
+    if ( wp_doing_ajax() && isset( $_POST['action'] ) && 'nf_ajax_submit' === $_POST['action'] && isset( $_POST['formData'] ) ) return 'ninja';
     $metform = '#/metform/v1/entries/insert/\d+#';
     if ( $req_path && preg_match( $metform, $req_path ) ) return 'metform';
     if ( isset( $_GET['rest_route'] )
