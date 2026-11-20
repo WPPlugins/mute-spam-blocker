@@ -3,7 +3,7 @@
  * Plugin Name: MUTE – Contact Form Spam Blocker Without CAPTCHA
  * Plugin URI:  https://mute-it.com/en/
  * Description: Automatically blocks spam from contact forms. No CAPTCHA. No friction. Just one script.
- * Version:           1.2.12
+ * Version:           1.2.13
  * Author:      Ryu-Raku Inc.
  * Author URI:  https://www.ryu-raku.co.jp/
  * License:     GPL-2.0-or-later
@@ -14,7 +14,7 @@
 
 if ( ! defined( 'ABSPATH' ) ) { exit; }
 
-define( 'MUTE_VERSION',    '1.2.12' );
+define( 'MUTE_VERSION',    '1.2.13' );
 define( 'MUTE_API_BASE',   'https://api.mute-it.com' );
 define( 'MUTE_VERIFY_URL', MUTE_API_BASE . '/verify' );
 define( 'MUTE_SCRIPT_URL', MUTE_API_BASE . '/client.js' );
@@ -86,8 +86,16 @@ function mute_is_blocking_enabled() {
     }
 
     $enabled = ( 'trial' === $status || 'active' === $status );
-    set_transient( MUTE_STATUS_TRANSIENT, $enabled ? '1' : '0', MUTE_STATUS_CACHE_TTL );
+    // 今月の無料枠を使い切っている間は '2'（止めずに、止めるはずだった送信を数える）。
+    $observe = ! $enabled && ! empty( $data['over_quota'] );
+    set_transient( MUTE_STATUS_TRANSIENT, $enabled ? '1' : ( $observe ? '2' : '0' ), MUTE_STATUS_CACHE_TTL );
     return $enabled;
+}
+
+// 今月の無料枠を使い切っていて、止めずに数えるだけの状態か。
+function mute_is_observing() {
+    if ( mute_is_blocking_enabled() ) return false;
+    return '2' === get_transient( MUTE_STATUS_TRANSIENT );
 }
 
 // ── ステータス文字列のキャッシュ（表示用）──────────────────────────────────
@@ -179,6 +187,7 @@ function mute_admin_page() {
     $limit     = isset( $data['free_limit'] )     ? (int) $data['free_limit']     : 0;
     $used      = isset( $data['block_count'] )    ? (int) $data['block_count']    : 0;
     $over      = ! empty( $data['over_quota'] );
+    $missed    = isset( $data['missed_month'] )   ? (int) $data['missed_month']   : 0;
     $apply_url = $wp_token
         ? mute_base_url() . 'apply/?token=' . rawurlencode( $wp_token ) . '&from=wp'
         : MUTE_APPLY_URL;
@@ -256,6 +265,14 @@ function mute_admin_page() {
                 printf( esc_html__( 'You have used all %d free blocks this month. Spam is reaching your inbox right now. The count resets on the 1st of next month.', 'mute-spam-blocker' ), (int) $limit );
                 ?>
             </p>
+            <?php if ( $missed > 0 ) : ?>
+            <p class="mute-notice-text"><strong>
+                <?php
+                /* translators: 1: spam caught this month, 2: spam blocked, 3: spam that got through after the free limit */
+                printf( esc_html__( 'Spam MUTE caught this month: %1$d (%2$d blocked / %3$d got through after the free limit).', 'mute-spam-blocker' ), (int) ( $used + $missed ), (int) $used, (int) $missed );
+                ?>
+            </strong></p>
+            <?php endif; ?>
             <a href="<?php echo esc_url( $apply_url ); ?>" target="_blank" rel="noopener" class="mute-btn mute-btn--primary"><?php esc_html_e( 'Upgrade for unlimited blocking', 'mute-spam-blocker' ); ?></a>
         </div>
         <div class="mute-card">
@@ -734,6 +751,21 @@ function mute_report_block( $ip, $reason ) {
     ), 3 );
 }
 
+// 止めるはずだった送信をMUTEに記録する（無料枠を使い切っている間）。送信は止めない。
+function mute_report_miss( $ip, $reason ) {
+    if ( empty( $ip ) ) return;
+    $ua      = isset( $_SERVER['HTTP_USER_AGENT'] )   ? substr( sanitize_text_field( wp_unslash( $_SERVER['HTTP_USER_AGENT'] ) ), 0, 200 ) : '';
+    $country = isset( $_SERVER['HTTP_CF_IPCOUNTRY'] ) ? strtoupper( sanitize_text_field( wp_unslash( $_SERVER['HTTP_CF_IPCOUNTRY'] ) ) ) : '';
+    mute_report_post( array(
+        'ip'      => $ip,
+        'domain'  => wp_parse_url( home_url(), PHP_URL_HOST ),
+        'missed'  => true,
+        'reason'  => $reason,
+        'ua'      => $ua,
+        'country' => $country,
+    ), 1, false );
+}
+
 // トークンを照合する。戻り値: 'ok'（通す）/ 'ng'（不正）/ 'spam_ip'（スパムIPからの送信）
 function mute_verify_token( $token, $ip = '' ) {
     if ( empty( $token ) ) return 'ng';
@@ -944,12 +976,15 @@ function mute_check_direct_post() {
     $form_type = mute_direct_form_type( $req_path );
     if ( $form_type && null === $token ) {
         $ip = mute_client_ip();
-        if ( mute_is_blocking_enabled() ) {
+        $blocking = mute_is_blocking_enabled();
+        if ( $blocking || mute_is_observing() ) {
             $reason = mute_check_submission( $ip, $form_type );
             if ( ! $reason && mute_form_ticket_bad() && true !== apply_filters( 'mute_skip_form_ticket', false ) ) {
                 $reason = $form_type . '_direct_post';
             }
-            if ( $reason ) {
+            if ( $reason && ! $blocking ) {
+                mute_report_miss( $ip, $reason );
+            } elseif ( $reason ) {
                 mute_report_block( $ip, $reason );
                 status_header( 200 );
                 exit;
@@ -1008,6 +1043,9 @@ function mute_check_direct_post() {
                 status_header( 200 );
                 exit;
             }
+        } elseif ( ! is_user_logged_in() && mute_is_observing() ) {
+            $ip = mute_client_ip();
+            if ( mute_is_spam_ip( $ip ) ) mute_report_miss( $ip, 'spam_ip' );
         }
         return;
     }
@@ -1023,6 +1061,10 @@ function mute_check_direct_post() {
             mute_report_block( $ip, 'spam_ip' === $verified ? 'spam_ip' : 'token_invalid' ); // IPの通知を兼ねる
             status_header( 200 );
             exit;
+        }
+        if ( mute_is_observing() ) {
+            mute_report_miss( $ip, 'spam_ip' === $verified ? 'spam_ip' : 'token_invalid' ); // IPの通知を兼ねる
+            return;
         }
 
         // WP-Cronでバックグラウンド実行（フォーム送信レスポンスに影響しない）
