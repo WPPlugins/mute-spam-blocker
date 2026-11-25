@@ -3,7 +3,7 @@
  * Plugin Name: MUTE – Contact Form Spam Blocker Without CAPTCHA
  * Plugin URI:  https://mute-it.com/en/
  * Description: Automatically blocks spam from contact forms. No CAPTCHA. No friction. Just one script.
- * Version:           1.2.14
+ * Version:           1.2.15
  * Author:      Ryu-Raku Inc.
  * Author URI:  https://www.ryu-raku.co.jp/
  * License:     GPL-2.0-or-later
@@ -14,7 +14,7 @@
 
 if ( ! defined( 'ABSPATH' ) ) { exit; }
 
-define( 'MUTE_VERSION',    '1.2.14' );
+define( 'MUTE_VERSION',    '1.2.15' );
 define( 'MUTE_API_BASE',   'https://api.mute-it.com' );
 define( 'MUTE_VERIFY_URL', MUTE_API_BASE . '/verify' );
 define( 'MUTE_SCRIPT_URL', MUTE_API_BASE . '/client.js' );
@@ -861,6 +861,12 @@ add_filter( 'forminator_render_form_submit_markup', 'mute_ft_append' );
 function mute_ft_append( $html ) {
     return $html . mute_form_ticket_input();
 }
+// Jetpack Forms はフォーム全体の HTML を渡すため、フォームの閉じタグの直前に入れる。
+add_filter( 'jetpack_contact_form_html', 'mute_ft_jetpack' );
+function mute_ft_jetpack( $html ) {
+    $pos = strripos( (string) $html, '</form>' );
+    return false === $pos ? $html : substr_replace( $html, mute_form_ticket_input(), $pos, 0 );
+}
 // MetForm はフォームをブラウザ側で組み立てるため、送信の直前に確認用の項目を入れる。
 add_action( 'wp_enqueue_scripts', 'mute_ft_metform' );
 function mute_ft_metform() {
@@ -888,7 +894,7 @@ function mute_ft_ninja() {
         . '["pointerdown","keydown","focusin","touchstart"].forEach(function(e){document.addEventListener(e,a,true);});}})();' );
 }
 
-// 直接送信の判定に対応しているフォームか。対応していれば種類を返す（'cf7' / 'wpforms' / 'mwwpform' / 'fluentform' / 'forminator' / 'snowmonkey' / 'metform' / 'ninja' / 'formidable' / 'everest'）。
+// 直接送信の判定に対応しているフォームか。対応していれば種類を返す（'cf7' / 'wpforms' / 'mwwpform' / 'fluentform' / 'forminator' / 'snowmonkey' / 'metform' / 'ninja' / 'formidable' / 'everest' / 'jetpack'）。
 function mute_direct_form_type( $req_path ) {
     // phpcs:disable WordPress.Security.NonceVerification.Missing, WordPress.Security.NonceVerification.Recommended -- Only detects which form plugin a public POST is for.
     $cf7 = '#/contact-form-7/v\d+/contact-forms/\d+/feedback#';
@@ -906,6 +912,8 @@ function mute_direct_form_type( $req_path ) {
     if ( isset( $_POST['frm_action'] ) && 'create' === $_POST['frm_action'] && ! empty( $_POST['form_id'] )
          && isset( $_POST['item_meta'] ) && is_array( $_POST['item_meta'] ) ) return 'formidable';
     if ( isset( $_POST['everest_forms'] ) && is_array( $_POST['everest_forms'] ) && ! empty( $_POST['everest_forms']['id'] ) ) return 'everest';
+    $jp_action = isset( $_POST['action'] ) ? $_POST['action'] : ( ( wp_doing_ajax() && isset( $_GET['action'] ) ) ? $_GET['action'] : '' );
+    if ( 'grunion-contact-form' === $jp_action && isset( $_POST['contact-form-id'] ) ) return 'jetpack';
     $metform = '#/metform/v1/entries/insert/\d+#';
     if ( $req_path && preg_match( $metform, $req_path ) ) return 'metform';
     if ( isset( $_GET['rest_route'] )
