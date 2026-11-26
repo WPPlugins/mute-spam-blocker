@@ -3,7 +3,7 @@
  * Plugin Name: MUTE – Contact Form Spam Blocker Without CAPTCHA
  * Plugin URI:  https://mute-it.com/en/
  * Description: Automatically blocks spam from contact forms. No CAPTCHA. No friction. Just one script.
- * Version:           1.2.15
+ * Version:           1.2.16
  * Author:      Ryu-Raku Inc.
  * Author URI:  https://www.ryu-raku.co.jp/
  * License:     GPL-2.0-or-later
@@ -14,7 +14,7 @@
 
 if ( ! defined( 'ABSPATH' ) ) { exit; }
 
-define( 'MUTE_VERSION',    '1.2.15' );
+define( 'MUTE_VERSION',    '1.2.16' );
 define( 'MUTE_API_BASE',   'https://api.mute-it.com' );
 define( 'MUTE_VERIFY_URL', MUTE_API_BASE . '/verify' );
 define( 'MUTE_SCRIPT_URL', MUTE_API_BASE . '/client.js' );
@@ -736,7 +736,7 @@ function mute_client_ip() {
 }
 
 // 遮断した送信をMUTEに記録する。遮断する直前にのみ呼ぶこと。
-function mute_report_block( $ip, $reason ) {
+function mute_report_block( $ip, $reason, $ft = '' ) {
     if ( empty( $ip ) ) return;
     $domain  = wp_parse_url( home_url(), PHP_URL_HOST );
     $ua      = isset( $_SERVER['HTTP_USER_AGENT'] )   ? substr( sanitize_text_field( wp_unslash( $_SERVER['HTTP_USER_AGENT'] ) ), 0, 200 ) : '';
@@ -746,13 +746,14 @@ function mute_report_block( $ip, $reason ) {
         'domain'  => $domain,
         'blocked' => true,
         'reason'  => $reason,
+        'ft'      => $ft,
         'ua'      => $ua,
         'country' => $country,
     ), 3 );
 }
 
 // 止めるはずだった送信をMUTEに記録する（無料枠を使い切っている間）。送信は止めない。
-function mute_report_miss( $ip, $reason ) {
+function mute_report_miss( $ip, $reason, $ft = '' ) {
     if ( empty( $ip ) ) return;
     $ua      = isset( $_SERVER['HTTP_USER_AGENT'] )   ? substr( sanitize_text_field( wp_unslash( $_SERVER['HTTP_USER_AGENT'] ) ), 0, 200 ) : '';
     $country = isset( $_SERVER['HTTP_CF_IPCOUNTRY'] ) ? strtoupper( sanitize_text_field( wp_unslash( $_SERVER['HTTP_CF_IPCOUNTRY'] ) ) ) : '';
@@ -761,6 +762,7 @@ function mute_report_miss( $ip, $reason ) {
         'domain'  => wp_parse_url( home_url(), PHP_URL_HOST ),
         'missed'  => true,
         'reason'  => $reason,
+        'ft'      => $ft,
         'ua'      => $ua,
         'country' => $country,
     ), 1, false );
@@ -832,14 +834,21 @@ function mute_form_ticket_input() {
     return '<input type="hidden" name="mute_ft" value="' . esc_attr( mute_form_ticket() ) . '">';
 }
 
+// 確認用の項目の状態。問題が無ければ空文字。
+function mute_form_ticket_state() {
+    $ft = (string) mute_posted_field( 'mute_ft' );
+    if ( '' === $ft ) return 'm';
+    if ( ! preg_match( '/^(\d{9,11})\.([a-f0-9]{32})$/', $ft, $m ) ) return 'f';
+    $expected = substr( hash_hmac( 'sha256', 'mute_ft|' . $m[1] . '|' . mute_home_domain(), mute_site_key() ), 0, 32 );
+    if ( ! hash_equals( $expected, $m[2] ) ) return 'f';
+    $age = time() - (int) $m[1];
+    if ( $age < MUTE_FT_MIN_SEC ) return 'q';
+    if ( $age > MUTE_FT_MAX_SEC ) return 'o';
+    return '';
+}
 // 確認用の項目に問題があれば true。
 function mute_form_ticket_bad() {
-    $ft = (string) mute_posted_field( 'mute_ft' );
-    if ( ! preg_match( '/^(\d{9,11})\.([a-f0-9]{32})$/', $ft, $m ) ) return true;
-    $expected = substr( hash_hmac( 'sha256', 'mute_ft|' . $m[1] . '|' . mute_home_domain(), mute_site_key() ), 0, 32 );
-    if ( ! hash_equals( $expected, $m[2] ) ) return true;
-    $age = time() - (int) $m[1];
-    return $age < MUTE_FT_MIN_SEC || $age > MUTE_FT_MAX_SEC;
+    return '' !== mute_form_ticket_state();
 }
 
 // 各フォームプラグインのフォームの中に確認用の項目を入れる。
@@ -989,13 +998,19 @@ function mute_check_direct_post() {
         $blocking = mute_is_blocking_enabled();
         if ( $blocking || mute_is_observing() ) {
             $reason = mute_check_submission( $ip, $form_type );
-            if ( ! $reason && mute_form_ticket_bad() && true !== apply_filters( 'mute_skip_form_ticket', false ) ) {
-                $reason = $form_type . '_direct_post';
+            $ft     = '';
+            if ( ! $reason ) {
+                $ft = mute_form_ticket_state();
+                if ( '' !== $ft && true !== apply_filters( 'mute_skip_form_ticket', false ) ) {
+                    $reason = $form_type . '_direct_post';
+                } else {
+                    $ft = '';
+                }
             }
             if ( $reason && ! $blocking ) {
-                mute_report_miss( $ip, $reason );
+                mute_report_miss( $ip, $reason, $ft );
             } elseif ( $reason ) {
-                mute_report_block( $ip, $reason );
+                mute_report_block( $ip, $reason, $ft );
                 status_header( 200 );
                 exit;
             }
