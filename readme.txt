@@ -4,7 +4,7 @@ Tags: contact form spam, spam blocker, anti-spam, ai bot, spam protection
 Requires at least: 5.5
 Tested up to:      7.1
 Requires PHP:      7.4
-Stable tag:        1.2.16
+Stable tag:        1.2.17
 License:           GPL-2.0-or-later
 License URI:       https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -183,6 +183,9 @@ As of version 1.0.20, forms that appear after the page has loaded — Elementor 
 
 == Changelog ==
 
+= 1.2.17 =
+* Code quality improvements.
+
 = 1.2.16 =
 * Spam protection improvements.
 
@@ -311,6 +314,9 @@ As of version 1.0.20, forms that appear after the page has loaded — Elementor 
 * Initial release.
 
 == Upgrade Notice ==
+
+= 1.2.17 =
+Code quality improvements.
 
 = 1.2.16 =
 Spam protection improvements. Update recommended.

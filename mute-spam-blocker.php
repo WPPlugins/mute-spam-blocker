@@ -3,7 +3,7 @@
  * Plugin Name: MUTE – Contact Form Spam Blocker Without CAPTCHA
  * Plugin URI:  https://mute-it.com/en/
  * Description: Automatically blocks spam from contact forms. No CAPTCHA. No friction. Just one script.
- * Version:           1.2.16
+ * Version:           1.2.17
  * Author:      Ryu-Raku Inc.
  * Author URI:  https://www.ryu-raku.co.jp/
  * License:     GPL-2.0-or-later
@@ -14,7 +14,7 @@
 
 if ( ! defined( 'ABSPATH' ) ) { exit; }
 
-define( 'MUTE_VERSION',    '1.2.16' );
+define( 'MUTE_VERSION',    '1.2.17' );
 define( 'MUTE_API_BASE',   'https://api.mute-it.com' );
 define( 'MUTE_VERIFY_URL', MUTE_API_BASE . '/verify' );
 define( 'MUTE_SCRIPT_URL', MUTE_API_BASE . '/client.js' );
@@ -438,8 +438,9 @@ function mute_strip_own_fields() {
         if ( is_array( $data ) && isset( $data['extra'] ) && is_array( $data['extra'] )
              && ( isset( $data['extra']['mute_ft'] ) || isset( $data['extra']['mute_token'] ) ) ) {
             unset( $data['extra']['mute_ft'], $data['extra']['mute_token'] );
-            $_POST['formData']    = wp_slash( wp_json_encode( $data ) );
-            $_REQUEST['formData'] = $_POST['formData'];
+            $form_data            = wp_slash( wp_json_encode( $data ) );
+            $_POST['formData']    = $form_data;
+            $_REQUEST['formData'] = $form_data;
         }
     }
     // phpcs:enable WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
@@ -921,7 +922,12 @@ function mute_direct_form_type( $req_path ) {
     if ( isset( $_POST['frm_action'] ) && 'create' === $_POST['frm_action'] && ! empty( $_POST['form_id'] )
          && isset( $_POST['item_meta'] ) && is_array( $_POST['item_meta'] ) ) return 'formidable';
     if ( isset( $_POST['everest_forms'] ) && is_array( $_POST['everest_forms'] ) && ! empty( $_POST['everest_forms']['id'] ) ) return 'everest';
-    $jp_action = isset( $_POST['action'] ) ? $_POST['action'] : ( ( wp_doing_ajax() && isset( $_GET['action'] ) ) ? $_GET['action'] : '' );
+    $jp_action = '';
+    if ( isset( $_POST['action'] ) ) {
+        $jp_action = sanitize_text_field( wp_unslash( $_POST['action'] ) );
+    } elseif ( wp_doing_ajax() && isset( $_GET['action'] ) ) {
+        $jp_action = sanitize_text_field( wp_unslash( $_GET['action'] ) );
+    }
     if ( 'grunion-contact-form' === $jp_action && isset( $_POST['contact-form-id'] ) ) return 'jetpack';
     $metform = '#/metform/v1/entries/insert/\d+#';
     if ( $req_path && preg_match( $metform, $req_path ) ) return 'metform';
