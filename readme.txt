@@ -4,7 +4,7 @@ Tags: contact form spam, spam blocker, anti-spam, ai bot, spam protection
 Requires at least: 5.5
 Tested up to:      7.1
 Requires PHP:      7.4
-Stable tag:        1.2.18
+Stable tag:        1.2.19
 License:           GPL-2.0-or-later
 License URI:       https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -12,9 +12,9 @@ Stop spam and AI bot attacks from your contact forms. No CAPTCHA, no friction. B
 
 == Description ==
 
-**NEWS:** Stronger spam protection for Elementor Forms and Kadence Blocks (version 1.2.18).
+**NEWS:** Stronger spam protection for Spectra, SureForms, FormLayer, and JetFormBuilder (version 1.2.19).
 
-**Supported form plugins:** Contact Form 7, WPForms, Elementor Forms, Ninja Forms, Jetpack Forms, Forminator, Snow Monkey Forms, MW WP Form, Fluent Forms, MetForm, Formidable Forms, Everest Forms, Kadence Blocks
+**Supported form plugins:** Contact Form 7, WPForms, Elementor Forms, Ninja Forms, Jetpack Forms, Forminator, Snow Monkey Forms, MW WP Form, Fluent Forms, MetForm, Formidable Forms, Everest Forms, Kadence Blocks, Spectra, SureForms, FormLayer, JetFormBuilder
 
 **SPAM NEVER STOPS.**
 **Start with your site.**
@@ -183,6 +183,9 @@ As of version 1.0.20, forms that appear after the page has loaded — Elementor 
 
 == Changelog ==
 
+= 1.2.19 =
+* Stronger spam protection for Spectra, SureForms, FormLayer, and JetFormBuilder.
+
 = 1.2.18 =
 * Stronger spam protection for Elementor Forms and Kadence Blocks.
 
@@ -317,6 +320,9 @@ As of version 1.0.20, forms that appear after the page has loaded — Elementor 
 * Initial release.
 
 == Upgrade Notice ==
+
+= 1.2.19 =
+Stronger spam protection for Spectra, SureForms, FormLayer, and JetFormBuilder. Update recommended.
 
 = 1.2.18 =
 Stronger spam protection for Elementor Forms and Kadence Blocks. Update recommended.

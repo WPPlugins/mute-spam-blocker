@@ -3,7 +3,7 @@
  * Plugin Name: MUTE – Contact Form Spam Blocker Without CAPTCHA
  * Plugin URI:  https://mute-it.com/en/
  * Description: Automatically blocks spam from contact forms. No CAPTCHA. No friction. Just one script.
- * Version:           1.2.18
+ * Version:           1.2.19
  * Author:      Ryu-Raku Inc.
  * Author URI:  https://www.ryu-raku.co.jp/
  * License:     GPL-2.0-or-later
@@ -14,7 +14,7 @@
 
 if ( ! defined( 'ABSPATH' ) ) { exit; }
 
-define( 'MUTE_VERSION',    '1.2.18' );
+define( 'MUTE_VERSION',    '1.2.19' );
 define( 'MUTE_API_BASE',   'https://api.mute-it.com' );
 define( 'MUTE_VERIFY_URL', MUTE_API_BASE . '/verify' );
 define( 'MUTE_SCRIPT_URL', MUTE_API_BASE . '/client.js' );
@@ -884,6 +884,10 @@ function mute_ft_jetpack( $html ) {
 // Kadence Blocks のフォーム（Form・Advanced Form）も、ブロックの HTML のフォームの閉じタグの直前に入れる。
 add_filter( 'render_block_kadence/form', 'mute_ft_jetpack' );
 add_filter( 'render_block_kadence/advanced-form', 'mute_ft_jetpack' );
+// SureForms・JetFormBuilder は、フォームの中で呼ばれるフックで入れる。
+add_action( 'srfm_after_field_content', 'mute_ft_echo' );
+// JetFormBuilder 自身の同じフックに値を返さないものがあり、先に入れると消されるため後から入れる。
+add_filter( 'jet-form-builder/before-end-form', 'mute_ft_append', 99 );
 // MetForm はフォームをブラウザ側で組み立てるため、送信の直前に確認用の項目を入れる。
 add_action( 'wp_enqueue_scripts', 'mute_ft_metform' );
 function mute_ft_metform() {
@@ -925,7 +929,34 @@ function mute_ft_elementor() {
         . 'if(document.readyState!=="loading")a();else document.addEventListener("DOMContentLoaded",a);})();' );
 }
 
-// 直接送信の判定に対応しているフォームか。対応していれば種類を返す（'cf7' / 'wpforms' / 'mwwpform' / 'fluentform' / 'forminator' / 'snowmonkey' / 'metform' / 'ninja' / 'formidable' / 'everest' / 'jetpack' / 'elementor' / 'kadence'）。
+// Spectra のフォームは入力欄の値だけを送るため、送信の直前に MUTE の項目を添える。
+add_action( 'wp_enqueue_scripts', 'mute_ft_spectra' );
+function mute_ft_spectra() {
+    if ( ! defined( 'UAGB_VER' ) ) return;
+    wp_register_script( 'mute-ft-sp', false, array(), MUTE_VERSION, array( 'in_footer' => true ) );
+    wp_enqueue_script( 'mute-ft-sp' );
+    wp_add_inline_script( 'mute-ft-sp', '(function(){var v=' . wp_json_encode( mute_form_ticket() ) . ',f=window.fetch;if(!f)return;'
+        . 'window.fetch=function(u,o){try{var b=o&&o.body;if(b instanceof URLSearchParams&&b.get("action")==="uagb_process_forms"){'
+        . 'var m=document.querySelector(\'[name="uagb-form-\'+b.get("block_id")+\'"] input[name=mute_token]\');'
+        . 'if(m&&!b.has("mute_token"))b.append("mute_token",m.value);if(!b.has("mute_ft"))b.append("mute_ft",v);}}catch(e){}'
+        . 'return f.apply(this,arguments);};})();' );
+}
+
+// FormLayer のフォームは置き方が色々あるため、表示のたびに確認用の項目を入れる。
+add_action( 'wp_enqueue_scripts', 'mute_ft_formlayer' );
+function mute_ft_formlayer() {
+    if ( ! defined( 'FORMLAYER_VERSION' ) ) return;
+    wp_register_script( 'mute-ft-fl', false, array(), MUTE_VERSION, array( 'in_footer' => true ) );
+    wp_enqueue_script( 'mute-ft-fl' );
+    wp_add_inline_script( 'mute-ft-fl', '(function(){var v=' . wp_json_encode( mute_form_ticket() ) . ';'
+        . 'function a(){document.querySelectorAll("form.formlayer-form").forEach(function(f){'
+        . 'if(f.querySelector("input[name=mute_ft]"))return;var i=document.createElement("input");'
+        . 'i.type="hidden";i.name="mute_ft";i.value=v;f.appendChild(i);});}'
+        . 'document.addEventListener("click",a,true);document.addEventListener("submit",a,true);'
+        . 'if(document.readyState!=="loading")a();else document.addEventListener("DOMContentLoaded",a);})();' );
+}
+
+// 直接送信の判定に対応しているフォームか。対応していれば種類を返す（'cf7' / 'wpforms' / 'mwwpform' / 'fluentform' / 'forminator' / 'snowmonkey' / 'metform' / 'ninja' / 'formidable' / 'everest' / 'jetpack' / 'elementor' / 'kadence' / 'spectra' / 'sureforms' / 'formlayer' / 'jetform'）。
 function mute_direct_form_type( $req_path ) {
     // phpcs:disable WordPress.Security.NonceVerification.Missing, WordPress.Security.NonceVerification.Recommended -- Only detects which form plugin a public POST is for.
     $cf7 = '#/contact-form-7/v\d+/contact-forms/\d+/feedback#';
@@ -956,6 +987,17 @@ function mute_direct_form_type( $req_path ) {
          && ! empty( $_POST['_kb_form_id'] ) ) return 'kadence';
     if ( wp_doing_ajax() && isset( $_POST['action'] ) && 'kb_process_advanced_form_submit' === $_POST['action']
          && ! empty( $_POST['_kb_adv_form_id'] ) ) return 'kadence';
+    if ( wp_doing_ajax() && isset( $_POST['action'] ) && 'uagb_process_forms' === $_POST['action']
+         && ! empty( $_POST['block_id'] ) ) return 'spectra';
+    if ( wp_doing_ajax() && isset( $_POST['action'] ) && 'formlayer_submit_form' === $_POST['action']
+         && ! empty( $_POST['form_id'] ) ) return 'formlayer';
+    if ( ! empty( $_POST['_jet_engine_booking_form_id'] ) && isset( $_REQUEST['method'] )
+         && in_array( $_REQUEST['method'], array( 'ajax', 'reload' ), true ) ) return 'jetform';
+    $sureforms = '#/sureforms/v1/submit-form#';
+    if ( $req_path && preg_match( $sureforms, $req_path ) ) return 'sureforms';
+    if ( isset( $_GET['rest_route'] )
+         && is_string( $_GET['rest_route'] )
+         && preg_match( $sureforms, sanitize_text_field( wp_unslash( $_GET['rest_route'] ) ) ) ) return 'sureforms';
     $metform = '#/metform/v1/entries/insert/\d+#';
     if ( $req_path && preg_match( $metform, $req_path ) ) return 'metform';
     if ( isset( $_GET['rest_route'] )
