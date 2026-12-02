@@ -4,7 +4,7 @@ Tags: contact form spam, spam blocker, anti-spam, ai bot, spam protection
 Requires at least: 5.5
 Tested up to:      7.1
 Requires PHP:      7.4
-Stable tag:        1.2.17
+Stable tag:        1.2.18
 License:           GPL-2.0-or-later
 License URI:       https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -12,9 +12,9 @@ Stop spam and AI bot attacks from your contact forms. No CAPTCHA, no friction. B
 
 == Description ==
 
-**NEWS:** Stronger spam protection for Jetpack Forms (version 1.2.15).
+**NEWS:** Stronger spam protection for Elementor Forms and Kadence Blocks (version 1.2.18).
 
-**Supported form plugins:** Contact Form 7, WPForms, Gravity Forms, Elementor Forms, Ninja Forms, Jetpack Forms, Forminator, Snow Monkey Forms, MW WP Form, Fluent Forms, MetForm, Formidable Forms, Everest Forms
+**Supported form plugins:** Contact Form 7, WPForms, Elementor Forms, Ninja Forms, Jetpack Forms, Forminator, Snow Monkey Forms, MW WP Form, Fluent Forms, MetForm, Formidable Forms, Everest Forms, Kadence Blocks
 
 **SPAM NEVER STOPS.**
 **Start with your site.**
@@ -79,7 +79,7 @@ Your contact form does what it was always meant to do: connect you directly with
 
 * **Silent spam protection** — blocks bots automatically, with zero impact on real visitors
 * **No CAPTCHA required** — no friction, no puzzles, no drop-off in form completions
-* **Works with popular form plugins** — Contact Form 7, WPForms, Gravity Forms, Elementor Forms, Ninja Forms, Jetpack Forms, and more
+* **Works with popular form plugins** — Contact Form 7, WPForms, Elementor Forms, Ninja Forms, Jetpack Forms, and more
 * **One-line installation** — activate the plugin and it works. No settings to configure
 * **Live stats in your WordPress dashboard** — see how many spam submissions have been blocked
 * **Free for up to 100 blocks a month** — free forever, no credit card required
@@ -139,7 +139,7 @@ No. Real visitors submitting your forms are never affected. Unlike CAPTCHA, MUTE
 
 = Does it work with Contact Form 7? =
 
-Yes. MUTE works with Contact Form 7, WPForms, Gravity Forms, Elementor Forms, Ninja Forms, Jetpack Forms, and any other contact form plugin that uses standard HTML forms and JavaScript.
+Yes. MUTE works with Contact Form 7, WPForms, Elementor Forms, Ninja Forms, Jetpack Forms, and any other contact form plugin that uses standard HTML forms and JavaScript.
 
 = Do I need to configure anything after installing? =
 
@@ -182,6 +182,9 @@ As of version 1.0.20, forms that appear after the page has loaded — Elementor 
 3. Register from the WordPress admin and start on the free plan — no settings to configure
 
 == Changelog ==
+
+= 1.2.18 =
+* Stronger spam protection for Elementor Forms and Kadence Blocks.
 
 = 1.2.17 =
 * Code quality improvements.
@@ -314,6 +317,9 @@ As of version 1.0.20, forms that appear after the page has loaded — Elementor 
 * Initial release.
 
 == Upgrade Notice ==
+
+= 1.2.18 =
+Stronger spam protection for Elementor Forms and Kadence Blocks. Update recommended.
 
 = 1.2.17 =
 Code quality improvements.

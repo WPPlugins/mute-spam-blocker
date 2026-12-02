@@ -3,7 +3,7 @@
  * Plugin Name: MUTE – Contact Form Spam Blocker Without CAPTCHA
  * Plugin URI:  https://mute-it.com/en/
  * Description: Automatically blocks spam from contact forms. No CAPTCHA. No friction. Just one script.
- * Version:           1.2.17
+ * Version:           1.2.18
  * Author:      Ryu-Raku Inc.
  * Author URI:  https://www.ryu-raku.co.jp/
  * License:     GPL-2.0-or-later
@@ -14,7 +14,7 @@
 
 if ( ! defined( 'ABSPATH' ) ) { exit; }
 
-define( 'MUTE_VERSION',    '1.2.17' );
+define( 'MUTE_VERSION',    '1.2.18' );
 define( 'MUTE_API_BASE',   'https://api.mute-it.com' );
 define( 'MUTE_VERIFY_URL', MUTE_API_BASE . '/verify' );
 define( 'MUTE_SCRIPT_URL', MUTE_API_BASE . '/client.js' );
@@ -477,12 +477,16 @@ function mute_load_textdomain() {
     //   言語パックが見つかると、その時点で打ち切って同梱ぶんを読まない。
     //   配信ぶんは前のバージョン時点の内容なので、新しい文言が英語のまま出てしまう。
     //   先に読み込んでおけば、あとから読まれる配信ぶんに上書きされない。
-    $mofile = plugin_dir_path( __FILE__ ) . 'languages/mute-spam-blocker-' . determine_locale() . '.mo';
+    $locale = determine_locale();
+    $mofile = plugin_dir_path( __FILE__ ) . 'languages/mute-spam-blocker-' . $locale . '.mo';
     if ( is_readable( $mofile ) ) {
-        load_textdomain( 'mute-spam-blocker', $mofile );
+        load_textdomain( 'mute-spam-blocker', $mofile, $locale );
     }
     // 配信ぶんも読む（同梱に無い文言はこちらで補われる）
-    load_plugin_textdomain( 'mute-spam-blocker', false, dirname( plugin_basename( __FILE__ ) ) . '/languages' );
+    $packfile = WP_LANG_DIR . '/plugins/mute-spam-blocker-' . $locale . '.mo';
+    if ( is_readable( $packfile ) ) {
+        load_textdomain( 'mute-spam-blocker', $packfile, $locale );
+    }
 }
 
 // ── サイト内で登録を完結させる仕組み ──────────────────────────────────────────
@@ -877,6 +881,9 @@ function mute_ft_jetpack( $html ) {
     $pos = strripos( (string) $html, '</form>' );
     return false === $pos ? $html : substr_replace( $html, mute_form_ticket_input(), $pos, 0 );
 }
+// Kadence Blocks のフォーム（Form・Advanced Form）も、ブロックの HTML のフォームの閉じタグの直前に入れる。
+add_filter( 'render_block_kadence/form', 'mute_ft_jetpack' );
+add_filter( 'render_block_kadence/advanced-form', 'mute_ft_jetpack' );
 // MetForm はフォームをブラウザ側で組み立てるため、送信の直前に確認用の項目を入れる。
 add_action( 'wp_enqueue_scripts', 'mute_ft_metform' );
 function mute_ft_metform() {
@@ -904,7 +911,21 @@ function mute_ft_ninja() {
         . '["pointerdown","keydown","focusin","touchstart"].forEach(function(e){document.addEventListener(e,a,true);});}})();' );
 }
 
-// 直接送信の判定に対応しているフォームか。対応していれば種類を返す（'cf7' / 'wpforms' / 'mwwpform' / 'fluentform' / 'forminator' / 'snowmonkey' / 'metform' / 'ninja' / 'formidable' / 'everest' / 'jetpack'）。
+// Elementor Forms はフォームの HTML が使い回されることがあるため、表示のたびに確認用の項目を入れる。
+add_action( 'wp_enqueue_scripts', 'mute_ft_elementor' );
+function mute_ft_elementor() {
+    if ( ! defined( 'ELEMENTOR_PRO_VERSION' ) ) return;
+    wp_register_script( 'mute-ft-el', false, array(), MUTE_VERSION, array( 'in_footer' => true ) );
+    wp_enqueue_script( 'mute-ft-el' );
+    wp_add_inline_script( 'mute-ft-el', '(function(){var v=' . wp_json_encode( mute_form_ticket() ) . ';'
+        . 'function a(){document.querySelectorAll("form.elementor-form").forEach(function(f){'
+        . 'if(f.querySelector("input[name=mute_ft]"))return;var i=document.createElement("input");'
+        . 'i.type="hidden";i.name="mute_ft";i.value=v;f.appendChild(i);});}'
+        . 'document.addEventListener("click",a,true);document.addEventListener("submit",a,true);'
+        . 'if(document.readyState!=="loading")a();else document.addEventListener("DOMContentLoaded",a);})();' );
+}
+
+// 直接送信の判定に対応しているフォームか。対応していれば種類を返す（'cf7' / 'wpforms' / 'mwwpform' / 'fluentform' / 'forminator' / 'snowmonkey' / 'metform' / 'ninja' / 'formidable' / 'everest' / 'jetpack' / 'elementor' / 'kadence'）。
 function mute_direct_form_type( $req_path ) {
     // phpcs:disable WordPress.Security.NonceVerification.Missing, WordPress.Security.NonceVerification.Recommended -- Only detects which form plugin a public POST is for.
     $cf7 = '#/contact-form-7/v\d+/contact-forms/\d+/feedback#';
@@ -929,6 +950,12 @@ function mute_direct_form_type( $req_path ) {
         $jp_action = sanitize_text_field( wp_unslash( $_GET['action'] ) );
     }
     if ( 'grunion-contact-form' === $jp_action && isset( $_POST['contact-form-id'] ) ) return 'jetpack';
+    if ( wp_doing_ajax() && isset( $_POST['action'] ) && 'elementor_pro_forms_send_form' === $_POST['action']
+         && ! empty( $_POST['form_id'] ) ) return 'elementor';
+    if ( wp_doing_ajax() && isset( $_POST['action'] ) && 'kb_process_ajax_submit' === $_POST['action']
+         && ! empty( $_POST['_kb_form_id'] ) ) return 'kadence';
+    if ( wp_doing_ajax() && isset( $_POST['action'] ) && 'kb_process_advanced_form_submit' === $_POST['action']
+         && ! empty( $_POST['_kb_adv_form_id'] ) ) return 'kadence';
     $metform = '#/metform/v1/entries/insert/\d+#';
     if ( $req_path && preg_match( $metform, $req_path ) ) return 'metform';
     if ( isset( $_GET['rest_route'] )
