@@ -2,9 +2,9 @@
 Contributors:      rrk14mat
 Tags: contact form spam, spam blocker, anti-spam, ai bot, spam protection
 Requires at least: 5.5
-Tested up to:      7.1
+Tested up to:      7.2
 Requires PHP:      7.4
-Stable tag:        1.2.19
+Stable tag:        1.2.20
 License:           GPL-2.0-or-later
 License URI:       https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -12,7 +12,7 @@ Stop spam and AI bot attacks from your contact forms. No CAPTCHA, no friction. B
 
 == Description ==
 
-**NEWS:** Stronger spam protection for Spectra, SureForms, FormLayer, and JetFormBuilder (version 1.2.19).
+**NEWS:** Improved spam protection and security (version 1.2.20).
 
 **Supported form plugins:** Contact Form 7, WPForms, Elementor Forms, Ninja Forms, Jetpack Forms, Forminator, Snow Monkey Forms, MW WP Form, Fluent Forms, MetForm, Formidable Forms, Everest Forms, Kadence Blocks, Spectra, SureForms, FormLayer, JetFormBuilder
 
@@ -99,7 +99,7 @@ Data sent to the service:
 * **Your site's domain and the plugin version** — to show your plan and monthly block count in the WordPress admin screen.
 * **Your email address and company or site name** — only when you press the "Start for free" button, to create your MUTE account.
 * **A random key created by the plugin for your site** — used to connect your site to the service securely.
-* **Information about form submissions on your site** — the sender's IP address, browser and request information, country and a one-time verification value may be sent to detect and block spam. IP addresses of blocked submissions are kept for up to 90 days.
+* **Information about form submissions on your site** — the sender's IP address, browser and request information, country, a one-time verification value, and a one-way fingerprint of the message text (the text itself is never sent) may be sent to detect and block spam.
 
 A script from the service is also loaded on your public pages to run spam detection.
 
@@ -182,6 +182,10 @@ As of version 1.0.20, forms that appear after the page has loaded — Elementor 
 3. Register from the WordPress admin and start on the free plan — no settings to configure
 
 == Changelog ==
+
+= 1.2.20 =
+* Improved spam protection.
+* Security improvements.
 
 = 1.2.19 =
 * Stronger spam protection for Spectra, SureForms, FormLayer, and JetFormBuilder.
@@ -320,6 +324,9 @@ As of version 1.0.20, forms that appear after the page has loaded — Elementor 
 * Initial release.
 
 == Upgrade Notice ==
+
+= 1.2.20 =
+Improved spam protection and security. Update recommended.
 
 = 1.2.19 =
 Stronger spam protection for Spectra, SureForms, FormLayer, and JetFormBuilder. Update recommended.
