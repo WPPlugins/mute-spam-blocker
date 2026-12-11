@@ -184,3 +184,6 @@ msgstr "お問い合わせフォームへのスパムを自動でブロック。
 
 msgid "https://mute-it.com/en/"
 msgstr "https://mute-it.com/"
+
+msgid "Messages cannot be sent from this network. Please try again from a different connection (such as a mobile network)."
+msgstr "このネットワークからは送信できません。お手数ですが、別の回線（スマートフォンの回線など）から送信してください。"

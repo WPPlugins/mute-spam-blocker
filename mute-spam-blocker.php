@@ -3,7 +3,7 @@
  * Plugin Name: MUTE – Contact Form Spam Blocker Without CAPTCHA
  * Plugin URI:  https://mute-it.com/en/
  * Description: Automatically blocks spam from contact forms. No CAPTCHA. No friction. Just one script.
- * Version:           1.2.20
+ * Version:           1.3
  * Author:      Ryu-Raku Inc.
  * Author URI:  https://www.ryu-raku.co.jp/
  * License:     GPL-2.0-or-later
@@ -14,9 +14,8 @@
 
 if ( ! defined( 'ABSPATH' ) ) { exit; }
 
-define( 'MUTE_VERSION',    '1.2.20' );
+define( 'MUTE_VERSION',    '1.3' );
 define( 'MUTE_API_BASE',   'https://api.mute-it.com' );
-define( 'MUTE_VERIFY_URL', MUTE_API_BASE . '/verify' );
 define( 'MUTE_SCRIPT_URL', MUTE_API_BASE . '/client.js' );
 define( 'MUTE_STATUS_URL', MUTE_API_BASE . '/wp/status' );
 // 契約ステータスのキャッシュ（毎POSTでAPIを叩かないため）
@@ -33,8 +32,15 @@ define( 'MUTE_SIGNUP_URL', mute_base_url() . 'signup/?from=wp' );
 define( 'MUTE_APPLY_URL',  mute_base_url() . 'apply/?from=wp' );
 
 
+// サイトの運営者（ログイン中で、投稿を編集できる人）か。運営者の操作は判定の対象にしない。
+// 誰でも会員登録できるサイトがあるため、ログインしているだけでは対象から外さない。
+function mute_is_site_staff() {
+    return is_user_logged_in() && current_user_can( 'edit_posts' );
+}
+
 add_action( 'wp_enqueue_scripts', 'mute_enqueue_script' );
 function mute_enqueue_script() {
+    if ( mute_is_site_staff() ) return;
     wp_enqueue_script(
         'mute-client',
         MUTE_SCRIPT_URL,
@@ -437,6 +443,10 @@ function mute_strip_own_fields() {
     if ( ! isset( $_SERVER['REQUEST_METHOD'] ) || 'POST' !== sanitize_text_field( wp_unslash( $_SERVER['REQUEST_METHOD'] ) ) ) {
         return;
     }
+    // 確認画面など、この送信を受けて表示し直すフォームには、最初のページの確認用の項目を引き継ぐ
+    // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Only detects whether this is a REST request.
+    $is_rest = isset( $_GET['rest_route'] ) || false !== strpos( isset( $_SERVER['REQUEST_URI'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REQUEST_URI'] ) ) : '', '/' . trim( rest_get_url_prefix(), '/' ) . '/' );
+    mute_carry_ticket( ! wp_doing_ajax() && ! $is_rest );
     // phpcs:disable WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Removing our own fields only; no data is read or acted upon.
     foreach ( array_keys( $_POST ) as $key ) {
         if ( 'mute_token' === $key
@@ -814,26 +824,41 @@ function mute_report_miss( $ip, $reason, $ft = '' ) {
     ), 1, false );
 }
 
-// トークンを照合する。戻り値: 'ok'（通す）/ 'ng'（不正）/ 'spam_ip'（スパムIPからの送信）/ 'spam_body'（スパムと同じ文面）
-function mute_verify_token( $token, $ip = '' ) {
-    if ( empty( $token ) ) return 'ng';
-    $url = MUTE_VERIFY_URL . '?token=' . rawurlencode( $token );
-    if ( $ip ) $url .= '&ip=' . rawurlencode( $ip );
-    // このサイトのドメインを添える。
-    $url .= '&d=' . rawurlencode( mute_home_domain() );
-    // 送信の文面の指紋
-    $bh = mute_body_hash();
-    if ( $bh ) $url .= '&bh=' . rawurlencode( $bh );
-    $response = wp_remote_get( $url, array(
+// 送信をMUTEで判定する。印（mute_token）の有無にかかわらず同じ窓口で判定する。
+// 戻り値: array( 止める理由（通すなら空文字）, 確認用の項目の状態 )。MUTE に届かないときは null。
+function mute_gate( $ip, $form_type, $token, $ft ) {
+    $header = static function ( $key ) {
+        return isset( $_SERVER[ $key ] ) ? sanitize_text_field( wp_unslash( $_SERVER[ $key ] ) ) : '';
+    };
+    $response = wp_remote_post( MUTE_API_BASE . '/wp/gate', array(
         'timeout' => 3,
+        'headers' => array( 'Content-Type' => 'application/json' ),
+        'body'    => wp_json_encode( array(
+            'd'     => mute_home_domain(),
+            'ip'    => $ip,
+            'form'  => $form_type,
+            'token' => (string) $token,
+            'ft'    => $ft,
+            'skip'  => ( true === apply_filters( 'mute_skip_header_score', false ) ),
+            'bh'    => mute_body_hash(),
+            'h'     => array(
+                'referer'        => $header( 'HTTP_REFERER' ),
+                'accept_lang'    => $header( 'HTTP_ACCEPT_LANGUAGE' ),
+                'content_type'   => $header( 'CONTENT_TYPE' ),
+                'user_agent'     => $header( 'HTTP_USER_AGENT' ),
+                'origin'         => $header( 'HTTP_ORIGIN' ),
+                'sec_fetch_mode' => $header( 'HTTP_SEC_FETCH_MODE' ),
+                'sec_fetch_site' => $header( 'HTTP_SEC_FETCH_SITE' ),
+                'home_host'      => (string) wp_parse_url( home_url(), PHP_URL_HOST ),
+            ),
+        ) ),
     ) );
-    // タイムアウト・エラー時は可用性優先で通す
-    if ( is_wp_error( $response ) ) return 'ok';
-    if ( wp_remote_retrieve_response_code( $response ) !== 200 ) return 'ok';
-    $body = json_decode( wp_remote_retrieve_body( $response ), true );
-    if ( isset( $body['ok'] ) && $body['ok'] === true ) return 'ok';
-    if ( isset( $body['r'] ) && in_array( $body['r'], array( 'spam_ip', 'spam_body' ), true ) ) return $body['r'];
-    return 'ng';
+    if ( is_wp_error( $response ) || 200 !== wp_remote_retrieve_response_code( $response ) ) return null;
+    $data = json_decode( wp_remote_retrieve_body( $response ), true );
+    if ( ! is_array( $data ) ) return null;
+    if ( empty( $data['block'] ) || empty( $data['reason'] ) ) return array( '', '' );
+    $ft = ( isset( $data['ft'] ) && is_string( $data['ft'] ) && preg_match( '/^[mfqo]$/', $data['ft'] ) ) ? $data['ft'] : '';
+    return array( sanitize_key( $data['reason'] ), $ft );
 }
 
 // 送信元IPがスパムIPとして登録されているか。エラー時は可用性優先で false。
@@ -939,17 +964,42 @@ function mute_body_hash() {
 define( 'MUTE_FT_MIN_SEC', 2 );
 define( 'MUTE_FT_MAX_SEC', 7 * DAY_IN_SECONDS );
 
+// 送信を受けて表示し直すフォーム（確認画面・入力エラーの画面）には、最初のページの確認用の項目を引き継ぐ。
+//   同じ読み込みで表示し直すフォームは mute_carried_ticket、転送してから表示し直すフォームはクッキーで引き継ぐ。
+define( 'MUTE_FT_COOKIE', 'mute_ft' );
+function mute_carried_ticket( $ft = null ) {
+    static $carried = '';
+    if ( null !== $ft ) $carried = $ft;
+    return $carried;
+}
 function mute_form_ticket() {
+    if ( '' !== mute_carried_ticket() ) return mute_carried_ticket();
+    $cookie = isset( $_COOKIE[ MUTE_FT_COOKIE ] ) && is_string( $_COOKIE[ MUTE_FT_COOKIE ] ) ? sanitize_text_field( wp_unslash( $_COOKIE[ MUTE_FT_COOKIE ] ) ) : '';
+    if ( '' !== $cookie && '' === mute_ticket_state_of( $cookie ) ) return $cookie;
     $ts = (string) time();
     return $ts . '.' . substr( hash_hmac( 'sha256', 'mute_ft|' . $ts . '|' . mute_home_domain(), mute_site_key() ), 0, 32 );
 }
 function mute_form_ticket_input() {
     return '<input type="hidden" name="mute_ft" value="' . esc_attr( mute_form_ticket() ) . '">';
 }
+// 送信に入っていた確認用の項目を、表示し直すフォームのために覚えておく
+function mute_carry_ticket( $is_page_post ) {
+    $ft = (string) mute_posted_field( 'mute_ft' );
+    if ( '' === $ft || '' !== mute_ticket_state_of( $ft ) ) return;
+    mute_carried_ticket( $ft );
+    if ( $is_page_post && ! headers_sent() ) {
+        setcookie( MUTE_FT_COOKIE, $ft, array(
+            'expires'  => time() + HOUR_IN_SECONDS,
+            'path'     => COOKIEPATH ? COOKIEPATH : '/',
+            'secure'   => is_ssl(),
+            'httponly' => true,
+            'samesite' => 'Lax',
+        ) );
+    }
+}
 
 // 確認用の項目の状態。問題が無ければ空文字。
-function mute_form_ticket_state() {
-    $ft = (string) mute_posted_field( 'mute_ft' );
+function mute_ticket_state_of( $ft ) {
     if ( '' === $ft ) return 'm';
     if ( ! preg_match( '/^(\d{9,11})\.([a-f0-9]{32})$/', $ft, $m ) ) return 'f';
     $expected = substr( hash_hmac( 'sha256', 'mute_ft|' . $m[1] . '|' . mute_home_domain(), mute_site_key() ), 0, 32 );
@@ -959,9 +1009,17 @@ function mute_form_ticket_state() {
     if ( $age > MUTE_FT_MAX_SEC ) return 'o';
     return '';
 }
+function mute_form_ticket_state() {
+    return mute_ticket_state_of( (string) mute_posted_field( 'mute_ft' ) );
+}
 // 確認用の項目に問題があれば true。
 function mute_form_ticket_bad() {
     return '' !== mute_form_ticket_state();
+}
+// 判定に添える確認用の項目の状態。対応フォーム以外・確かめない設定のときは空文字。
+function mute_form_ticket_for_gate( $form_type ) {
+    if ( ! $form_type || true === apply_filters( 'mute_skip_form_ticket', false ) ) return '';
+    return mute_form_ticket_state();
 }
 
 // 各フォームプラグインのフォームの中に確認用の項目を入れる。
@@ -1115,35 +1173,82 @@ function mute_direct_form_type( $req_path ) {
     return '';
 }
 
-// 送信をMUTEで判定する。止めるべきならその理由、通すなら空文字を返す。エラー時は可用性優先で通す。
-function mute_check_submission( $ip, $form_type ) {
-    $header = static function ( $key ) {
-        return isset( $_SERVER[ $key ] ) ? sanitize_text_field( wp_unslash( $_SERVER[ $key ] ) ) : '';
-    };
-    $response = wp_remote_post( MUTE_API_BASE . '/wp/check', array(
-        'timeout' => 3,
-        'headers' => array( 'Content-Type' => 'application/json' ),
-        'body'    => wp_json_encode( array(
-            'd'    => preg_replace( '/^www\./i', '', (string) wp_parse_url( home_url(), PHP_URL_HOST ) ),
-            'ip'   => $ip,
-            'form' => $form_type,
-            'skip' => ( true === apply_filters( 'mute_skip_header_score', false ) ),
-            'bh'   => mute_body_hash(),
-            'h'    => array(
-                'referer'        => $header( 'HTTP_REFERER' ),
-                'accept_lang'    => $header( 'HTTP_ACCEPT_LANGUAGE' ),
-                'content_type'   => $header( 'CONTENT_TYPE' ),
-                'user_agent'     => $header( 'HTTP_USER_AGENT' ),
-                'origin'         => $header( 'HTTP_ORIGIN' ),
-                'sec_fetch_mode' => $header( 'HTTP_SEC_FETCH_MODE' ),
-                'sec_fetch_site' => $header( 'HTTP_SEC_FETCH_SITE' ),
-                'home_host'      => (string) wp_parse_url( home_url(), PHP_URL_HOST ),
-            ),
-        ) ),
-    ) );
-    if ( is_wp_error( $response ) || 200 !== wp_remote_retrieve_response_code( $response ) ) return '';
-    $data = json_decode( wp_remote_retrieve_body( $response ), true );
-    return ( ! empty( $data['block'] ) && ! empty( $data['reason'] ) ) ? sanitize_key( $data['reason'] ) : '';
+// 送信を止めて終える。同じ回線を使う人が止まることがある理由（spam_ip）では、
+// 「送信完了」と見せずに別の回線を案内する。フォームごとに、そのフォームが表示できる形で返す。
+function mute_stop_submission( $reason, $form_type, $req_path ) {
+    if ( 'spam_ip' === $reason ) {
+        $msg = __( 'Messages cannot be sent from this network. Please try again from a different connection (such as a mobile network).', 'mute-spam-blocker' );
+        // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Only detects whether this is a REST request.
+        $is_rest = isset( $_GET['rest_route'] ) || ( $req_path && false !== strpos( $req_path, '/' . trim( rest_get_url_prefix(), '/' ) . '/' ) );
+        if ( 'cf7' === $form_type && $is_rest ) {
+            wp_send_json( array( 'status' => 'aborted', 'message' => $msg, 'invalid_fields' => array(), 'posted_data_hash' => '' ), 200 );
+        }
+        if ( 'snowmonkey' === $form_type && $is_rest ) {
+            // Snow Monkey Forms は JSON の文字列をもう一度 JSON にして返す形
+            wp_send_json( wp_json_encode( array(
+                'method'   => 'systemerror',
+                'data'     => array(),
+                'controls' => array(),
+                'action'   => '',
+                'message'  => '<div class="smf-system-error-content">' . esc_html( $msg ) . '</div>',
+            ) ), 200 );
+        }
+        if ( 'metform' === $form_type && $is_rest ) {
+            wp_send_json( array( 'status' => 0, 'error' => array( $msg ), 'data' => array( 'message' => '' ) ), 200 );
+        }
+        if ( 'sureforms' === $form_type && $is_rest ) {
+            wp_send_json_error( array( 'message' => $msg ), 200 );
+        }
+        if ( wp_doing_ajax() ) {
+            switch ( $form_type ) {
+                case 'wpforms':
+                    wp_send_json_error( $msg, 200 );
+                    break;
+                case 'fluentform':
+                    wp_send_json( array( 'errors' => array( 'restricted' => array( $msg ) ) ), 422 );
+                    break;
+                case 'forminator':
+                    wp_send_json_error( array( 'message' => $msg, 'success' => false, 'notice' => 'error', 'errors' => array() ), 200 );
+                    break;
+                case 'ninja':
+                    wp_send_json( array( 'data' => array(), 'errors' => array( 'form' => array( 'mute' => esc_html( $msg ) ) ), 'debug' => array() ), 200 );
+                    break;
+                case 'formidable':
+                    // Formidable は応答を文字として受け取り、自分で JSON として読む
+                    status_header( 200 );
+                    header( 'Content-Type: text/html; charset=' . get_option( 'blog_charset' ) );
+                    echo wp_json_encode( array( 'errors' => array( 'spam' => esc_html( $msg ) ), 'error_message' => '<div class="frm_error_style" role="alert">' . esc_html( $msg ) . '</div>', 'content' => '', 'pass' => false ) );
+                    exit;
+                case 'everest':
+                    wp_send_json_error( array( 'message' => esc_html( $msg ), 'error' => array() ), 200 );
+                    break;
+                case 'elementor':
+                    wp_send_json_error( array( 'message' => $msg, 'errors' => array(), 'data' => array() ), 200 );
+                    break;
+                case 'kadence':
+                    // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Only picks the message style for the form type.
+                    $kb_class = ( isset( $_POST['action'] ) && 'kb_process_advanced_form_submit' === $_POST['action'] ) ? 'kb-adv-form-message kb-adv-form-warning' : 'kadence-blocks-form-message kadence-blocks-form-warning';
+                    wp_send_json_error( array( 'html' => '<div class="' . $kb_class . '">' . esc_html( $msg ) . '</div>', 'console' => '', 'message' => $msg, 'headers_sent' => false ), 200 );
+                    break;
+                case 'spectra':
+                    // Spectra は文言を受け取れないため、サイトで設定された「送信失敗」の表示を出す
+                    wp_send_json_error( 400, 200 );
+                    break;
+                case 'formlayer':
+                    wp_send_json_error( array( 'message' => $msg ), 200 );
+                    break;
+                case 'jetform':
+                    wp_send_json( array( 'status' => 'failed', 'message' => '<div class="jet-form-builder-message jet-form-builder-message--error">' . esc_html( $msg ) . '</div>' ), 200 );
+                    break;
+            }
+        }
+        // ページごと送るフォームは、案内のページを出す（戻るリンクつき）
+        if ( ! wp_doing_ajax() && ! $is_rest && ! wp_is_json_request() ) {
+            wp_die( esc_html( $msg ), '', array( 'response' => 200, 'back_link' => true ) );
+        }
+    }
+    status_header( 200 );
+    exit;
 }
 
 add_action( 'init', 'mute_check_direct_post' );
@@ -1165,6 +1270,7 @@ function mute_check_direct_post() {
     // （WPForms / Ninja Forms / Elementor Forms / Forminator など）が
     // まるごと保護対象から外れてしまう。
     if ( is_admin() && ! wp_doing_ajax() ) return;               // 管理画面（ajaxを除く）
+    if ( mute_is_site_staff() ) return;                          // サイトの運営者（投稿を編集できる人）の送信
 
     if ( defined( 'REST_REQUEST' ) && REST_REQUEST ) {           // REST（定数が定義済みの場合）
         if ( null === $token ) return;
@@ -1181,22 +1287,18 @@ function mute_check_direct_post() {
         $ip = mute_client_ip();
         $blocking = mute_is_blocking_enabled();
         if ( $blocking || mute_is_observing() ) {
-            $reason = mute_check_submission( $ip, $form_type );
-            $ft     = '';
-            if ( ! $reason ) {
-                $ft = mute_form_ticket_state();
-                if ( '' !== $ft && true !== apply_filters( 'mute_skip_form_ticket', false ) ) {
-                    $reason = $form_type . '_direct_post';
-                } else {
-                    $ft = '';
-                }
+            $ft  = mute_form_ticket_for_gate( $form_type );
+            $res = mute_gate( $ip, $form_type, null, $ft );
+            if ( null === $res ) {
+                // MUTE に届かないときは、確認用の項目だけで判定する
+                $res = array( '' !== $ft ? $form_type . '_direct_post' : '', $ft );
             }
+            list( $reason, $ft ) = $res;
             if ( $reason && ! $blocking ) {
                 mute_report_miss( $ip, $reason, $ft );
             } elseif ( $reason ) {
                 mute_report_block( $ip, $reason, $ft );
-                status_header( 200 );
-                exit;
+                mute_stop_submission( $reason, $form_type, $req_path );
             }
         }
         if ( 'cf7' === $form_type && $ip ) {
@@ -1241,8 +1343,7 @@ function mute_check_direct_post() {
             $ip = mute_client_ip();
             if ( mute_is_spam_ip( $ip ) ) {
                 mute_report_block( $ip, 'spam_ip' );
-                status_header( 200 );
-                exit;
+                mute_stop_submission( 'spam_ip', mute_direct_form_type( $req_path ), $req_path );
             }
         } elseif ( ! is_user_logged_in() && mute_is_observing() ) {
             $ip = mute_client_ip();
@@ -1254,17 +1355,17 @@ function mute_check_direct_post() {
     // ── ここから先は「MUTE保護フォームからの送信」とみなしトークンを検証 ──
     $ip    = mute_client_ip();
 
-    // トークン検証（タイムアウト・KVエラー時は通す）
-    $verified = mute_verify_token( $token, $ip );
-    if ( 'ok' !== $verified ) {
+    // 判定（タイムアウト・エラー時は通す）
+    $res = mute_gate( $ip, $form_type, $token, mute_form_ticket_for_gate( $form_type ) );
+    list( $reason, $ft ) = ( null === $res ) ? array( '', '' ) : $res;
+    if ( '' !== $reason ) {
         // 遮断はブロックが有効なときのみ。
         if ( mute_is_blocking_enabled() ) {
-            mute_report_block( $ip, in_array( $verified, array( 'spam_ip', 'spam_body' ), true ) ? $verified : 'token_invalid' ); // IPの通知を兼ねる
-            status_header( 200 );
-            exit;
+            mute_report_block( $ip, $reason, $ft ); // IPの通知を兼ねる
+            mute_stop_submission( $reason, $form_type, $req_path );
         }
         if ( mute_is_observing() ) {
-            mute_report_miss( $ip, in_array( $verified, array( 'spam_ip', 'spam_body' ), true ) ? $verified : 'token_invalid' ); // IPの通知を兼ねる
+            mute_report_miss( $ip, $reason, $ft ); // IPの通知を兼ねる
             return;
         }
 
